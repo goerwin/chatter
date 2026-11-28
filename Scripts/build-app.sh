@@ -4,6 +4,8 @@ set -euo pipefail
 FLOATER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FLOATER_BUILD_CONFIGURATION="${1:-release}"
 FLOATER_APP_BUNDLE="$FLOATER_ROOT_DIR/build/Floater.app"
+FLOATER_LOCAL_SIGNING_IDENTITY="${LOCAL_SIGNING_IDENTITY:-Goerwin Local Code Signing}"
+FLOATER_LOCAL_SIGNING_KEYCHAIN="${LOCAL_SIGNING_KEYCHAIN:-$HOME/Library/Keychains/goerwin-signing.keychain-db}"
 if [[ "$FLOATER_BUILD_CONFIGURATION" == debug ]]; then
     FLOATER_VERSION=0.0.0
 else
@@ -58,11 +60,21 @@ cp "$FLOATER_ROOT_DIR/Resources/Generated/Floater.icns" "$FLOATER_APP_BUNDLE/Con
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $FLOATER_VERSION" "$FLOATER_APP_BUNDLE/Contents/Info.plist"
 printf 'APPL????' > "$FLOATER_APP_BUNDLE/Contents/PkgInfo"
 
-find_development_identities() {
-    security find-identity -v -p codesigning 2>/dev/null \
-        | grep 'Apple Development' \
-        | grep -v 'CSSMERR_TP_CERT_REVOKED' \
-        | awk '{print $2}' || true
+# Prints the SHA-1 of the self-signed local identity (see README), if present.
+# It isn't trusted by Apple, so it's missing from `find-identity -v`.
+find_local_identity() {
+    local identities line hash
+    [[ -f "$FLOATER_LOCAL_SIGNING_KEYCHAIN" ]] || return 0
+    # Its keychain has an empty password and locks again after a restart.
+    /usr/bin/security unlock-keychain -p "" "$FLOATER_LOCAL_SIGNING_KEYCHAIN" || return 0
+    identities="$(/usr/bin/security find-identity -p codesigning "$FLOATER_LOCAL_SIGNING_KEYCHAIN" 2>/dev/null)" || true
+    while IFS= read -r line; do
+        if [[ "$line" == *"\"$FLOATER_LOCAL_SIGNING_IDENTITY\""* ]]; then
+            read -r _ hash _ <<<"$line"
+            printf '%s\n' "$hash"
+            return
+        fi
+    done <<<"$identities"
 }
 
 verify_signing_certificate() {
@@ -89,30 +101,20 @@ if [[ "$FLOATER_BUILD_CONFIGURATION" != debug && -n "${CODE_SIGNING_IDENTITY:-}"
     /usr/bin/codesign --force --options runtime --timestamp --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE/Contents/MacOS/floater-cli"
     /usr/bin/codesign --force --options runtime --timestamp --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE"
     verify_signing_certificate
+elif [[ -n "${CODE_SIGNING_IDENTITY:-}" ]]; then
+    /usr/bin/codesign --force --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE"
+    verify_signing_certificate
+    printf 'Signed with %s\n' "$CODE_SIGNING_IDENTITY"
 else
     # Ad-hoc signatures change with every build, which drops the app's
-    # Accessibility permission. A stable development identity keeps it.
-    FLOATER_DEV_SIGNING_IDENTITY="${CODE_SIGNING_IDENTITY:-}"
-    if [[ -z "$FLOATER_DEV_SIGNING_IDENTITY" ]]; then
-        while IFS= read -r identity; do
-            # The keychain identity list can miss recently revoked certificates.
-            /usr/bin/codesign --force --sign "$identity" "$FLOATER_APP_BUNDLE"
-            if verify_signing_certificate; then
-                FLOATER_DEV_SIGNING_IDENTITY="$identity"
-                break
-            fi
-            printf 'Skipping untrusted development identity %s\n' "$identity" >&2
-        done < <(find_development_identities)
-    else
-        /usr/bin/codesign --force --sign "$FLOATER_DEV_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE"
-        verify_signing_certificate
-    fi
-
-    if [[ -n "$FLOATER_DEV_SIGNING_IDENTITY" ]]; then
-        printf 'Signed with development identity %s\n' "$FLOATER_DEV_SIGNING_IDENTITY"
+    # Accessibility permission. The local identity keeps it.
+    FLOATER_LOCAL_IDENTITY_HASH="$(find_local_identity)"
+    if [[ -n "$FLOATER_LOCAL_IDENTITY_HASH" ]]; then
+        /usr/bin/codesign --force --sign "$FLOATER_LOCAL_IDENTITY_HASH" "$FLOATER_APP_BUNDLE"
+        printf 'Signed with local identity %s\n' "$FLOATER_LOCAL_SIGNING_IDENTITY"
     else
         /usr/bin/codesign --force --sign - "$FLOATER_APP_BUNDLE"
-        printf 'No trusted development identity found; signed for local use.\n'
+        printf 'No "%s" identity found; signed ad-hoc.\n' "$FLOATER_LOCAL_SIGNING_IDENTITY"
     fi
 fi
 

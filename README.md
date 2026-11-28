@@ -36,7 +36,11 @@ Follow-ups can change the task. Floater sends normal user and assistant messages
 
 Models have a context limit. Floater never automatically drops or summarizes messages. At the limit, start a new conversation before continuing. Your messages and draft stay saved in History.
 
-Local builds use a trusted Apple Development certificate when available and otherwise use ad-hoc signing. The build checks certificate revocation because macOS can move apps signed with a revoked certificate to the Trash. To keep Accessibility permission across rebuilds, create a new Apple Development certificate in Xcode if your old one was revoked.
+Builds sign in one of three ways:
+
+- **Apple certificate:** set `CODE_SIGNING_IDENTITY` (Developer ID for releases, or an Apple Development certificate). The build checks revocation because macOS can move apps signed with a revoked certificate to the Trash.
+- **Local certificate:** otherwise, builds use the self-signed `Goerwin Local Code Signing` identity when its keychain exists (override with `LOCAL_SIGNING_IDENTITY` and `LOCAL_SIGNING_KEYCHAIN`). It needs no Apple account, can't be revoked by Apple, and keeps Accessibility permission across rebuilds. `make install` creates it on first use and signs the installed app with it, through the shared installer in [dotfiles](https://github.com/goerwin/dotfiles).
+- **Ad-hoc:** without either, builds sign ad-hoc. macOS treats each ad-hoc build as a new app, so Accessibility permission has to be granted again.
 
 ## Models
 
@@ -52,7 +56,7 @@ Open Floater's menu and choose **Gemma 4 E4B → Apple Intelligence** to switch.
 
 ## Automation
 
-Install the app and CLI with `Scripts/install-cli.sh`. Add `~/.local/bin` to your `PATH`, then send a request:
+Install the app in `/Applications` and the CLI in `~/.local/bin` with `make install`, which uses the shared installer from [dotfiles](https://github.com/goerwin/dotfiles). Add `~/.local/bin` to your `PATH`, then send a request:
 
 ```sh
 floater --prompt "Translate to Spanish: Hello, world"
