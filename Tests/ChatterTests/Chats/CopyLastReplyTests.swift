@@ -33,6 +33,11 @@ final class CopyLastReplyTests: XCTestCase {
         await pressKey("c", code: 8, modifiers: .command, in: window)
         XCTAssertEqual(pasteboard.string(forType: .string), "I have a question.")
         XCTAssertEqual(toaster.message, "Copied last reply")
+
+        // ⌘⇧C copies its Markdown.
+        await pressKey("C", code: 8, modifiers: [.command, .shift], in: window)
+        XCTAssertEqual(pasteboard.string(forType: .string), "I have a **question**.")
+        XCTAssertEqual(toaster.message, "Copied last reply as Markdown")
     }
 
     func testTheChatYouHadOpenOpensAgain() {
