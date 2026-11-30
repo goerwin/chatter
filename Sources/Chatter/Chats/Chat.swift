@@ -7,6 +7,8 @@ struct Chat: Codable, Equatable, Identifiable, Sendable {
     var messages: [ChatMessage]
     /// The unsent text in this chat's message box, kept when you switch chats or quit.
     var draft = ""
+    /// A name you gave the chat. Nil: the first line of its first message.
+    var name: String?
 
     init(createdAt: Date = .now) {
         id = UUID()
@@ -15,8 +17,9 @@ struct Chat: Codable, Equatable, Identifiable, Sendable {
         messages = []
     }
 
-    /// The first line of the first message, which is what the sidebar shows.
+    /// What the sidebar shows: your name for the chat, or the first line of its first message.
     var title: String {
+        if let name { return name }
         let firstLine = messages.first { $0.role == .user }?.content
             .split(whereSeparator: \.isNewline)
             .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }

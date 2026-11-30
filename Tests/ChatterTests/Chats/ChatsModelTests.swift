@@ -263,4 +263,20 @@ final class ChatsModelTests: XCTestCase {
         reopened.selectedChatID = second.id
         XCTAssertEqual(reopened.draft, "Something for second")
     }
+
+    func testRenamingKeepsThePlaceAndAnEmptyNameGoesBackToTheFirstLine() {
+        var first = Chat(), second = Chat()
+        first.messages = [ChatMessage(role: .user, content: "Plan the trip\nwith details")]
+        second.messages = [ChatMessage(role: .user, content: "Other")]
+        first.updatedAt = .now
+        second.updatedAt = .distantPast
+        let storage = InMemoryChatStorage([first, second])
+        let model = ChatsModel(storage: storage, provider: ScriptedProvider())
+
+        model.rename(second.id, to: "  Groceries  ")
+        XCTAssertEqual(model.chats.map(\.title), ["Plan the trip", "Groceries"], "Renaming doesn't reorder")
+        XCTAssertEqual(storage.chats.last?.name, "Groceries")
+        model.rename(second.id, to: " ")
+        XCTAssertEqual(model.chats.last?.title, "Other")
+    }
 }

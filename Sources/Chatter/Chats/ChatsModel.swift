@@ -140,6 +140,15 @@ final class ChatsModel {
         sendNextQueued()
     }
 
+    /// Names a chat. An empty name goes back to the automatic one (its first line).
+    /// Renaming doesn't move the chat in the list.
+    func rename(_ id: Chat.ID, to name: String) {
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        chats[index].name = trimmed.isEmpty ? nil : trimmed
+        save()
+    }
+
     func delete(_ id: Chat.ID) {
         let wasGenerating = generatingChatID == id
         if wasGenerating { stopGeneration() }
