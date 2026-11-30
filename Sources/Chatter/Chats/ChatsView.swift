@@ -15,13 +15,14 @@ struct ChatsView: View {
                 ConversationView(model: model, settings: modelSettings)
             case .inset:
                 ConversationView(model: model, settings: modelSettings)
-                    .background(.background, in: .rect(cornerRadius: 14))
-                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.separator) }
+                    .clipShape(.rect(cornerRadius: 14))
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.12)) }
                     .padding([.trailing, .bottom], 8)
                     .background(.windowBackground.secondary)
             }
         }
         .navigationTitle(model.selectedChat?.title ?? "New Chat")
+        .background(ThinScrollers(trigger: [AnyHashable(model.selectedChatID), AnyHashable(model.chats.count)]))
         .tint(settings.config.accentColor?.color)
         .frame(minWidth: 640, minHeight: 420)
         .alert("Settings weren't applied", isPresented: .constant(settings.error != nil)) {

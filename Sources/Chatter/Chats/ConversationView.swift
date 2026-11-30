@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Content column width, so long lines stay easy to read on wide windows.
 private let readableWidth: CGFloat = 760
+/// How far messages fade out above the composer, instead of being cut off.
+private let composerFade: CGFloat = 28
 
 struct ConversationView: View {
     let model: ChatsModel
@@ -22,7 +24,18 @@ struct ConversationView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(model: model, settings: settings)
+                .background(alignment: .top) {
+                    // Messages fade into the background above the composer and never show around it.
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.conversation.opacity(0), .conversation], startPoint: .top, endPoint: .bottom)
+                            .frame(height: composerFade)
+                        Color.conversation
+                    }
+                    .padding(.top, -composerFade)
+                    .allowsHitTesting(false)
+                }
         }
+        .background(Color.conversation)
     }
 }
 
@@ -49,6 +62,7 @@ private struct MessageList: View {
             .frame(maxWidth: .infinity)
         }
         .scrollPosition($position)
+        .scrollEdgeEffectStyle(.soft, for: .vertical)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height + geometry.contentInsets.bottom - 24
@@ -96,7 +110,8 @@ private struct Composer: View {
         .padding(.top, 10)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color.primary.opacity(0.1)) }
         .frame(maxWidth: readableWidth)
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
@@ -147,4 +162,9 @@ private struct QueuedMessageRow: View {
         .padding(.trailing, 6)
         .background(.fill.tertiary, in: .rect(cornerRadius: 10))
     }
+}
+
+extension Color {
+    /// Behind the messages and the composer, in both layouts.
+    static let conversation = Color(nsColor: .textBackgroundColor)
 }

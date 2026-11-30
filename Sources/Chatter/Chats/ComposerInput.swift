@@ -40,9 +40,8 @@ struct ComposerInput: NSViewRepresentable {
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.documentView = view
+        scroll.useThinScrollers()
         return scroll
     }
 

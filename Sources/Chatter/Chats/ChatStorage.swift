@@ -10,9 +10,13 @@ protocol ChatStorage {
 struct FileChatStorage: ChatStorage {
     let fileURL: URL
 
-    static let `default` = FileChatStorage(
-        fileURL: URL.applicationSupportDirectory.appending(path: "Chatter/chats.json")
-    )
+    /// `CHATTER_CHATS_PATH` points at another file, to try the app with sample chats.
+    static let `default` = FileChatStorage(fileURL: {
+        if let path = ProcessInfo.processInfo.environment["CHATTER_CHATS_PATH"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        return URL.applicationSupportDirectory.appending(path: "Chatter/chats.json")
+    }())
 
     func load() throws -> [Chat] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
