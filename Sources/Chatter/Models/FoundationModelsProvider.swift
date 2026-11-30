@@ -13,9 +13,7 @@ final class FoundationModelsProvider: AIProvider {
         messages: [ChatMessage],
         onUpdate: @MainActor (String) -> Void
     ) async throws {
-        guard case .available = SystemLanguageModel.default.availability else {
-            throw availabilityError()
-        }
+        if let reason = Self.unavailableReason { throw ChatGenerationError.failed(reason) }
 
         let messages = ChatMessage.context(messages)
         guard let prompt = messages.last, prompt.role == .user else { throw ChatGenerationError.emptyResponse }
@@ -41,31 +39,14 @@ final class FoundationModelsProvider: AIProvider {
         }
     }
 
-    private func availabilityError() -> LocalizedError {
+    /// Why Apple Intelligence can't answer on this Mac, or nil when it's ready.
+    static var unavailableReason: String? {
         switch SystemLanguageModel.default.availability {
-        case .available:
-            return ProviderError.unavailable("Apple Intelligence is unavailable right now.")
-        case .unavailable(let reason):
-            switch reason {
-            case .deviceNotEligible:
-                return ProviderError.unavailable("This Mac does not support Apple Intelligence.")
-            case .appleIntelligenceNotEnabled:
-                return ProviderError.unavailable("Turn on Apple Intelligence in System Settings, then try again.")
-            case .modelNotReady:
-                return ProviderError.unavailable("The Apple Intelligence model is still downloading. Try again shortly.")
-            @unknown default:
-                return ProviderError.unavailable("Apple Intelligence is unavailable: \(String(describing: reason))")
-            }
-        }
-    }
-}
-
-private enum ProviderError: LocalizedError {
-    case unavailable(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .unavailable(let message): message
+        case .available: nil
+        case .unavailable(.deviceNotEligible): "This Mac doesn't support Apple Intelligence."
+        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in System Settings."
+        case .unavailable(.modelNotReady): "The Apple Intelligence model is still downloading. Try again shortly."
+        case .unavailable(let reason): "Apple Intelligence is unavailable: \(String(describing: reason))"
         }
     }
 }

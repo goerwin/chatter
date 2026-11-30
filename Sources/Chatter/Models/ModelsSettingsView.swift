@@ -1,4 +1,3 @@
-import FoundationModels
 import SwiftUI
 
 /// Settings › Models: pick a source (a built-in one or an account), then turn on the models
@@ -146,7 +145,7 @@ private struct SourceModelsView: View {
     private var status: String {
         switch source {
         case .claudeCode: ClaudeCodeProvider.installedExecutable.map { "Installed at \($0.path)" } ?? "Not installed"
-        default: Self.appleStatus
+        default: FoundationModelsProvider.unavailableReason ?? "Ready"
         }
     }
 
@@ -170,16 +169,6 @@ private struct SourceModelsView: View {
         guard case .account(let account) = source else { return "No models." }
         if account.kind != .openaiCompatible, !hasKey { return "Save an API key to see its models." }
         return account.kind == .openaiCompatible ? "No models found. Start the server, or check its address." : "No models found for this key."
-    }
-
-    static var appleStatus: String {
-        switch SystemLanguageModel.default.availability {
-        case .available: "Ready"
-        case .unavailable(.deviceNotEligible): "This Mac doesn't support Apple Intelligence"
-        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in System Settings"
-        case .unavailable(.modelNotReady): "Still downloading"
-        case .unavailable: "Unavailable"
-        }
     }
 
     private func load() async {
