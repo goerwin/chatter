@@ -55,7 +55,8 @@ func waitUntil(timeout: TimeInterval = 2, until condition: () -> Bool) async {
 @MainActor
 func makeWindow(
     model: ChatsModel,
-    settings: SettingsStore = SettingsStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID())/config.json"))
+    settings: SettingsStore = SettingsStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID())/config.json")),
+    pasteboard: NSPasteboard = NSPasteboard(name: .init("chatter-tests-\(UUID())"))
 ) async -> NSWindow {
     _ = NSApplication.shared
     let window = NSWindow(
@@ -65,7 +66,7 @@ func makeWindow(
     window.isReleasedWhenClosed = false
     window.contentView = NSHostingView(rootView: ChatsView(
         model: model, modelSettings: ModelSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!), settings: settings
-    ))
+    ).environment(\.pasteboard, pasteboard))
     window.makeKeyAndOrderFront(nil)
     await settle(window)
     return window
@@ -105,4 +106,13 @@ func type(_ text: String, andSendIn window: NSWindow, modifiers: NSEvent.Modifie
     )!
     window.sendEvent(event)
     await settle(window)
+}
+
+@MainActor
+func pressKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [], in window: NSWindow) async {
+    NSApp.sendEvent(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
+    )!)
+    await settle(window, seconds: 0.05)
 }

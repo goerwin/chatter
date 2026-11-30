@@ -1,7 +1,7 @@
 import AppKit
 
-/// Moves keyboard focus between the window's areas: the composer, the model picker and
-/// the chat list. Tab alone stays inside the composer's text.
+/// Moves keyboard focus between the window's areas: the composer, the model picker, the
+/// messages and the chat list. Tab alone stays inside the composer's text.
 @MainActor
 enum FocusCycle {
     static func next(in window: NSWindow?) {
@@ -9,6 +9,7 @@ enum FocusCycle {
         let targets: [NSView] = [
             root.firstDescendant { $0.identifier == ComposerInput.identifier },
             root.firstDescendant { $0 is ModelPopUpButton },
+            root.firstDescendant { $0.identifier == MessageKeyboard.identifier },
             root.firstDescendant { $0 is NSTableView },
         ].compactMap { $0 }
         guard !targets.isEmpty else { return }

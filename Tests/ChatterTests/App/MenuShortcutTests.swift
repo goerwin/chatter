@@ -42,10 +42,11 @@ final class MenuShortcutTests: XCTestCase {
         XCTAssertEqual(input.string, "Hi")
     }
 
-    func testMoveFocusCyclesComposerModelPickerAndChatList() async throws {
+    func testMoveFocusCyclesComposerModelPickerMessagesAndChatList() async throws {
         var chat = Chat()
         chat.messages = [ChatMessage(role: .user, content: "Hi")]
         let model = ChatsModel(storage: InMemoryChatStorage([chat]), provider: ScriptedProvider())
+        model.selectedChatID = chat.id
         let window = await makeWindow(model: model)
         defer { window.close() }
         let input = try composer(in: window)
@@ -53,6 +54,8 @@ final class MenuShortcutTests: XCTestCase {
 
         FocusCycle.next(in: window)
         XCTAssertTrue(window.firstResponder is ModelPopUpButton)
+        FocusCycle.next(in: window)
+        XCTAssertEqual((window.firstResponder as? NSView)?.identifier, MessageKeyboard.identifier)
         FocusCycle.next(in: window)
         XCTAssertTrue(window.firstResponder is NSTableView, "\(String(describing: window.firstResponder))")
         FocusCycle.next(in: window)

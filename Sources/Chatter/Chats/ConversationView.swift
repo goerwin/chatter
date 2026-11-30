@@ -44,14 +44,20 @@ private struct MessageList: View {
     let model: ChatsModel
     @State private var position = ScrollPosition(idType: ChatMessage.ID.self, edge: .bottom)
     @State private var followsReply = true
+    /// The message the keyboard is on, while the list has keyboard focus.
+    @State private var keyboardMessageID: ChatMessage.ID?
+    @Environment(\.pasteboard) private var pasteboard
+
+    private var messages: [ChatMessage] { chat.messages.filter { $0.status != .queued } }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                ForEach(chat.messages.filter { $0.status != .queued }) { message in
+                ForEach(messages) { message in
                     MessageView(
                         message: message,
                         preparationMessage: model.preparationMessage,
+                        isKeyboardFocused: keyboardMessageID == message.id,
                         onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil
                     )
                 }
@@ -60,6 +66,24 @@ private struct MessageList: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
+        }
+        .background {
+            MessageKeyboard(
+                onFocusChange: { focused in
+                    keyboardMessageID = focused ? messages.last?.id : nil
+                    if let keyboardMessageID { position.scrollTo(id: keyboardMessageID) }
+                },
+                onMove: { offset in
+                    guard let current = messages.firstIndex(where: { $0.id == keyboardMessageID }) else { return }
+                    let next = messages[min(messages.count - 1, max(0, current + offset))].id
+                    keyboardMessageID = next
+                    withAnimation { position.scrollTo(id: next) }
+                },
+                onCopy: { asMarkdown in
+                    guard let message = messages.first(where: { $0.id == keyboardMessageID }) else { return }
+                    MessageCopy.copy(message, asMarkdown: asMarkdown, to: pasteboard)
+                }
+            )
         }
         .scrollPosition($position)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
