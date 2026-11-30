@@ -17,6 +17,8 @@ struct Config: Equatable, Sendable {
     var shortcuts: [String: Shortcut?] = [:]
     /// The models in the picker, in order. Empty until you add some in Settings.
     var models: [ModelEntry] = []
+    /// Your instructions for every chat, sent to every model after Chatter's own.
+    var instructions: String?
     /// Where Ollama, LM Studio or another OpenAI-compatible server listens.
     var localServerURL = URL(string: "http://localhost:11434")!
 

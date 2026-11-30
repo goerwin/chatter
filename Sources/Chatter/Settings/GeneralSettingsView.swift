@@ -5,6 +5,7 @@ import SwiftUI
 struct GeneralSettingsView: View {
     let settings: SettingsStore
     @State private var message: String?
+    @State private var instructions = ""
 
     var body: some View {
         Form {
@@ -35,11 +36,33 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            Section {
+                TextEditor(text: $instructions)
+                    .font(.body)
+                    .frame(minHeight: 90)
+                    .scrollContentBackground(.hidden)
+                    .accessibilityLabel("Instructions")
+                HStack {
+                    Spacer()
+                    Button("Save") {
+                        let text = instructions.trimmingCharacters(in: .whitespacesAndNewlines)
+                        save { $0["instructions"] = text.isEmpty ? nil : text }
+                    }
+                    .disabled(instructions.trimmingCharacters(in: .whitespacesAndNewlines) == (settings.config.instructions ?? ""))
+                }
+            } header: {
+                Text("Instructions")
+            } footer: {
+                Text("Sent to every model in every chat, like \u{201C}Keep answers short\u{201D}. Chatter also always asks models to write file paths in backticks, so they open when clicked.")
+                    .foregroundStyle(.secondary)
+            }
+
             if let message {
                 Text(message).foregroundStyle(.red)
             }
         }
         .formStyle(.grouped)
+        .onAppear { instructions = settings.config.instructions ?? "" }
     }
 
     private func save(_ edit: (inout [String: Any]) -> Void) {

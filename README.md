@@ -36,6 +36,7 @@ Command+, opens Settings: **General** (layout and accent color), **Models** (sou
 | --- | --- | --- | --- |
 | `layout` | `"studio"` | `"studio"`, `"inset"` | How the conversation sits in the window: flat next to the sidebar, or on a raised card. |
 | `accentColor` | the system accent | `"#7c83ff"`, or `{ "light": "#4f56d9", "dark": "#7c83ff" }` | The color of your messages, the send button and other highlights. |
+| `instructions` | none | text | Instructions for every chat, sent to every model, like "Keep answers short". Edit them in Settings › General. |
 | `models` | none | `[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]` | The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `anthropicAPI`, `appleIntelligence` or `localServer`; `name` and `effort` (`low` to `max`, Claude only) are optional. |
 | `localServerURL` | `"http://localhost:11434"` (Ollama) | a web address | Where your local server listens. LM Studio uses `http://localhost:1234`. |
 | `shortcuts` | none | `{ "Command": "keys" }` | Changes a command's shortcut, and `""` removes it. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts). |

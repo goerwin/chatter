@@ -28,7 +28,9 @@ struct ChatterApp: App {
         let choice = ModelChoice()
         let settings = SettingsStore()
         _settings = State(initialValue: settings)
-        let make = ModelRouter.providers(secrets: secrets, localServerURL: { settings.config.localServerURL })
+        let make = ModelRouter.providers(
+            secrets: secrets, localServerURL: { settings.config.localServerURL }, instructions: { settings.config.instructions }
+        )
         let chats = ChatsModel(storage: FileChatStorage.default, lastSelection: choice.last) { selection in
             ModelRouter.provider(for: selection, models: settings.config.models, make: make)
         }

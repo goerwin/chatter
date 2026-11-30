@@ -123,4 +123,25 @@ final class ModelSetupTests: XCTestCase {
         XCTAssertEqual(picker.menu?.items.first?.title, "Add a Model…")
         XCTAssertNil(window.contentView?.firstDescendant { $0.identifier == EffortPicker.identifier })
     }
+
+    func testEveryModelGetsChattersInstructionsThenYours() async throws {
+        let instructions = ChatInstructions.compose(custom: "  Keep answers short.  ")
+        XCTAssertTrue(instructions.hasPrefix(ChatInstructions.builtIn))
+        XCTAssertTrue(instructions.hasSuffix("\n\nKeep answers short."))
+        XCTAssertEqual(ChatInstructions.compose(custom: " "), ChatInstructions.builtIn)
+
+        StubURLProtocol.body = "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n"
+        let secrets = InMemorySecretStore()
+        secrets.values[AnthropicAPIProvider.apiKeyName] = "sk-ant-test"
+        try await AnthropicAPIProvider(model: "claude-opus-5-5", instructions: instructions, secrets: secrets, session: session)
+            .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
+        XCTAssertEqual(StubURLProtocol.lastBody?["system"] as? String, instructions)
+
+        StubURLProtocol.body = "data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\ndata: [DONE]\n\n"
+        try await LocalServerProvider(baseURL: URL(string: "http://localhost:11434")!, model: "qwen3:8b", instructions: instructions, session: session)
+            .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
+        let sent = StubURLProtocol.lastBody?["messages"] as? [[String: String]]
+        XCTAssertEqual(sent?.first, ["role": "system", "content": instructions])
+        XCTAssertEqual(sent?.last, ["role": "user", "content": "Hi"])
+    }
 }

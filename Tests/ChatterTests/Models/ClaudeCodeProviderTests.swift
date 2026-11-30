@@ -21,7 +21,7 @@ final class ClaudeCodeProviderTests: XCTestCase {
         try "#!/bin/sh\ndir=\"$(dirname \"$0\")\"\ncat > \"$dir/stdin.txt\"\nprintf '%s\\n' \"$@\" > \"$dir/args.txt\"\n\(script)\n"
             .write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
-        return ClaudeCodeProvider(model: "opus", executableURL: executable)
+        return ClaudeCodeProvider(model: "opus", instructions: "Keep answers short.", executableURL: executable)
     }
 
     func testStreamsTheReplyWithTheChatOnStandardInput() async throws {
@@ -46,6 +46,7 @@ final class ClaudeCodeProviderTests: XCTestCase {
         let arguments = try String(contentsOf: directory.appending(path: "args.txt"), encoding: .utf8)
         XCTAssertTrue(arguments.contains("--no-session-persistence\n"))
         XCTAssertTrue(arguments.contains("--model\nopus\n"))
+        XCTAssertTrue(arguments.contains("Keep answers short."), "Your instructions go in the system prompt")
     }
 
     func testASignedOutClaudeCodeExplainsHowToSignIn() async throws {

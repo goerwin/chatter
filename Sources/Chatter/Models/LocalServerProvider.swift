@@ -6,13 +6,15 @@ import Foundation
 final class LocalServerProvider: AIProvider {
     private let baseURL: URL
     private let model: String
+    private let instructions: String?
     private let session: URLSession
 
     var preparationMessage: String { "Loading \(model)…" }
 
-    init(baseURL: URL, model: String, session: URLSession = .shared) {
+    init(baseURL: URL, model: String, instructions: String? = nil, session: URLSession = .shared) {
         self.baseURL = baseURL
         self.model = model
+        self.instructions = instructions
         self.session = session
     }
 
@@ -23,7 +25,8 @@ final class LocalServerProvider: AIProvider {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model,
             "stream": true,
-            "messages": ChatMessage.context(messages).map { ["role": $0.role.rawValue, "content": $0.content] },
+            "messages": (instructions.map { [["role": "system", "content": $0]] } ?? [])
+                + ChatMessage.context(messages).map { ["role": $0.role.rawValue, "content": $0.content] },
         ] as [String: Any])
         let (bytes, response) = try await Self.send(request, with: session, baseURL: baseURL)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

@@ -21,6 +21,12 @@ extension Config {
         .color("accentColor", \.accentColor, default: "the system accent",
                "The color of your messages, the send button and other highlights."),
         Setting(
+            key: "instructions", defaultValue: "none", values: "text",
+            summary: "Instructions for every chat, sent to every model, like \"Keep answers short\". Edit them in Settings › General."
+        ) { value, config throws(ConfigError) in
+            config.instructions = try Config.string(value, "instructions")
+        },
+        Setting(
             key: "models", defaultValue: "none",
             values: #"`[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]`"#,
             summary: "The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `anthropicAPI`, `appleIntelligence` or `localServer`; `name` and `effort` (`low` to `max`, Claude only) are optional."

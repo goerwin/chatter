@@ -3,6 +3,12 @@ import FoundationModels
 
 @MainActor
 final class FoundationModelsProvider: AIProvider {
+    private let instructions: String?
+
+    init(instructions: String? = nil) {
+        self.instructions = instructions
+    }
+
     var preparationMessage: String { "Thinking with Apple Intelligence…" }
 
     func generate(
@@ -15,14 +21,17 @@ final class FoundationModelsProvider: AIProvider {
 
         let messages = ChatMessage.context(messages)
         guard let prompt = messages.last, prompt.role == .user else { throw ChatGenerationError.emptyResponse }
-        let entries: [Transcript.Entry] = messages.dropLast().map { message in
+        let history: [Transcript.Entry] = messages.dropLast().map { message in
             let segments: [Transcript.Segment] = [.text(.init(content: message.content))]
             return switch message.role {
             case .user: .prompt(.init(segments: segments))
             case .assistant: .response(.init(assetIDs: [], segments: segments))
             }
         }
-        let session = LanguageModelSession(transcript: Transcript(entries: entries))
+        let instructions: [Transcript.Entry] = self.instructions.map {
+            [.instructions(.init(segments: [.text(.init(content: $0))], toolDefinitions: []))]
+        } ?? []
+        let session = LanguageModelSession(transcript: Transcript(entries: instructions + history))
 
         do {
             for try await snapshot in session.streamResponse(to: prompt.content) {

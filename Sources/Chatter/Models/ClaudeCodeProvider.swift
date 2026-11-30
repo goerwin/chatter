@@ -11,13 +11,15 @@ final class ClaudeCodeProvider: AIProvider {
 
     private let model: String
     private let effort: Effort?
+    private let instructions: String?
     private let executableURL: URL?
 
     var preparationMessage: String { "Asking Claude Code…" }
 
-    init(model: String, effort: Effort? = nil, executableURL: URL? = nil) {
+    init(model: String, effort: Effort? = nil, instructions: String? = nil, executableURL: URL? = nil) {
         self.model = model
         self.effort = effort
+        self.instructions = instructions
         self.executableURL = executableURL
     }
 
@@ -39,7 +41,7 @@ final class ClaudeCodeProvider: AIProvider {
         process.arguments = [
             "-p", "--model", model,
             "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--tools", "",
-            "--no-session-persistence", "--system-prompt", Self.systemPrompt,
+            "--no-session-persistence", "--system-prompt", [Self.systemPrompt, instructions].compactMap { $0 }.joined(separator: "\n\n"),
             "--output-format", "stream-json", "--include-partial-messages", "--verbose",
         ] + (effort.map { ["--effort", $0.rawValue] } ?? [])
         var environment = ProcessInfo.processInfo.environment

@@ -14,13 +14,19 @@ enum ModelRouter {
     }
 
     /// The real providers.
-    static func providers(secrets: any SecretStore, localServerURL: @escaping @MainActor () -> URL) -> MakeProvider {
+    /// - Parameter instructions: your instructions from Settings, read for each reply.
+    static func providers(
+        secrets: any SecretStore,
+        localServerURL: @escaping @MainActor () -> URL,
+        instructions: @escaping @MainActor () -> String?
+    ) -> MakeProvider {
         { entry, effort in
-            switch entry.source {
-            case .claudeCode: ClaudeCodeProvider(model: entry.id, effort: effort)
-            case .anthropicAPI: AnthropicAPIProvider(model: entry.id, effort: effort, secrets: secrets)
-            case .appleIntelligence: FoundationModelsProvider()
-            case .localServer: LocalServerProvider(baseURL: localServerURL(), model: entry.id)
+            let instructions = ChatInstructions.compose(custom: instructions())
+            return switch entry.source {
+            case .claudeCode: ClaudeCodeProvider(model: entry.id, effort: effort, instructions: instructions)
+            case .anthropicAPI: AnthropicAPIProvider(model: entry.id, effort: effort, instructions: instructions, secrets: secrets)
+            case .appleIntelligence: FoundationModelsProvider(instructions: instructions)
+            case .localServer: LocalServerProvider(baseURL: localServerURL(), model: entry.id, instructions: instructions)
             }
         }
     }
