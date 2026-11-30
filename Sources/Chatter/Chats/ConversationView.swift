@@ -27,15 +27,15 @@ struct ConversationView: View {
                 .background(alignment: .top) {
                     // Messages fade into the background above the composer and never show around it.
                     VStack(spacing: 0) {
-                        LinearGradient(colors: [.conversation.opacity(0), .conversation], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [Palette.conversation.opacity(0), Palette.conversation], startPoint: .top, endPoint: .bottom)
                             .frame(height: composerFade)
-                        Color.conversation
+                        Palette.conversation
                     }
                     .padding(.top, -composerFade)
                     .allowsHitTesting(false)
                 }
         }
-        .background(Color.conversation)
+        .background(Palette.conversation)
     }
 }
 
@@ -110,8 +110,8 @@ private struct Composer: View {
         .padding(.top, 10)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
-        .background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color.primary.opacity(0.1)) }
+        .background(Palette.surface, in: .rect(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.border) }
         .frame(maxWidth: readableWidth)
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
@@ -119,21 +119,18 @@ private struct Composer: View {
 
     @ViewBuilder
     private var sendButton: some View {
-        Group {
-            if model.isSelectedChatGenerating && !model.canSend {
-                Button("Stop", systemImage: "stop.fill", action: model.stop)
-                    .help("Stop the reply")
-            } else {
-                Button(model.isGenerating ? "Queue" : "Send", systemImage: "arrow.up") { model.send() }
-                    .disabled(!model.canSend)
-                    .help(model.isGenerating
-                          ? "Queue until the reply finishes (Return). Chat > Send Now sends it right away."
-                          : "Send (Return). New line: Shift+Return")
-            }
+        if model.isSelectedChatGenerating && !model.canSend {
+            Button("Stop", action: model.stop)
+                .buttonStyle(PillButtonStyle(kind: .stop))
+                .help("Stop the reply")
+        } else {
+            Button(model.isGenerating ? "Queue" : "Send") { model.send() }
+                .buttonStyle(PillButtonStyle(keyHint: "↩"))
+                .disabled(!model.canSend)
+                .help(model.isGenerating
+                      ? "Queue until the reply finishes. Chat > Send Now sends it right away."
+                      : "Send. Shift+Return adds a new line.")
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.circle)
-        .labelStyle(.iconOnly)
     }
 }
 
@@ -160,11 +157,8 @@ private struct QueuedMessageRow: View {
         .padding(.vertical, 5)
         .padding(.leading, 10)
         .padding(.trailing, 6)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+        .background(Palette.conversation, in: .rect(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.border) }
     }
 }
 
-extension Color {
-    /// Behind the messages and the composer, in both layouts.
-    static let conversation = Color(nsColor: .textBackgroundColor)
-}

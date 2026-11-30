@@ -16,7 +16,7 @@ struct ChatsView: View {
             case .inset:
                 ConversationView(model: model, settings: modelSettings)
                     .clipShape(.rect(cornerRadius: 14))
-                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.12)) }
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.border) }
                     .padding([.trailing, .bottom], 8)
                     .background(.windowBackground.secondary)
             }

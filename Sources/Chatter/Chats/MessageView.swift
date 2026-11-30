@@ -34,7 +34,7 @@ struct MessageView: View {
         Text(verbatim: message.content)
             .font(.system(size: ReadingTextStyle.body.fontSize))
             .lineSpacing(ReadingTextStyle.body.lineSpacing)
-            .foregroundStyle(.white)
+            .foregroundStyle(Palette.onAccent)
             .textSelection(.enabled)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
