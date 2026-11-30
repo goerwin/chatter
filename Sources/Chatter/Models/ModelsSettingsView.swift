@@ -1,42 +1,66 @@
 import FoundationModels
 import SwiftUI
 
-/// Settings › Models: pick a source, then turn on the models you want in the picker.
-/// Everything is saved in the settings file's `models`, except the API key (Keychain).
+/// Settings › Models: pick a source (a built-in one or an account), then turn on the models
+/// you want in the picker. Everything is saved in the settings file, except API keys (Keychain).
 struct ModelsSettingsView: View {
     let settings: SettingsStore
     let secrets: any SecretStore
-    @State private var source = ModelSource.claudeCode
-    @State private var hovered: ModelSource?
+    @State private var selected = ModelSource.claudeCode.id
+    @State private var hovered: String?
+    @State private var isAdding = false
+
+    private var accounts: [ModelSource] { settings.config.accounts.map(ModelSource.account) }
+    private var source: ModelSource { (ModelSource.builtIn + accounts).first { $0.id == selected } ?? .claudeCode }
 
     var body: some View {
         HStack(spacing: 0) {
-            List(ModelSource.allCases, id: \.self, selection: $source) { item in
-                Label {
-                    Text(item.title)
-                } icon: {
-                    Image(systemName: Self.icon(for: item)).foregroundStyle(.tint)
-                }
-                    .selectableRow(isSelected: source == item, isHovered: hovered == item) { hovering in
-                        if hovering { hovered = item } else if hovered == item { hovered = nil }
+            VStack(spacing: 0) {
+                List(selection: $selected) {
+                    Section("Built In") { ForEach(ModelSource.builtIn, id: \.id, content: row) }
+                    if !accounts.isEmpty {
+                        Section("Accounts") { ForEach(accounts, id: \.id, content: row) }
                     }
+                }
+                .listStyle(.sidebar)
+                .selectableListStyle()
+                Button { isAdding = true } label: { Label("Add Account…", systemImage: "plus") }
+                    .buttonStyle(.borderless)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .listStyle(.sidebar)
-            .selectableListStyle()
             .frame(width: 190)
             Divider()
-            SourceModelsView(source: source, settings: settings, secrets: secrets)
+            SourceModelsView(source: source, settings: settings, secrets: secrets) { selected = ModelSource.claudeCode.id }
                 .id(source)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .sheet(isPresented: $isAdding) {
+            AddAccountSheet(settings: settings, secrets: secrets) { selected = $0 }
+        }
+    }
+
+    private func row(_ item: ModelSource) -> some View {
+        Label {
+            Text(item.title)
+        } icon: {
+            Image(systemName: Self.icon(for: item)).foregroundStyle(.tint)
+        }
+        .tag(item.id)
+        .selectableRow(isSelected: selected == item.id, isHovered: hovered == item.id) { hovering in
+            if hovering { hovered = item.id } else if hovered == item.id { hovered = nil }
         }
     }
 
     static func icon(for source: ModelSource) -> String {
         switch source {
         case .claudeCode: "terminal"
-        case .anthropicAPI: "key"
         case .appleIntelligence: "apple.intelligence"
-        case .localServer: "desktopcomputer"
+        case .account(let account):
+            switch account.kind {
+            case .anthropic, .openai: "key"
+            case .openaiCompatible: "server.rack"
+            }
         }
     }
 }
@@ -45,29 +69,35 @@ private struct SourceModelsView: View {
     let source: ModelSource
     let settings: SettingsStore
     let secrets: any SecretStore
+    let onDeleted: () -> Void
     @State private var catalog: [ModelCatalog.Item] = []
     @State private var isLoading = false
     @State private var message: String?
-    @State private var apiKey = ""
     @State private var hasKey = false
-    @State private var address = ""
     @State private var customID = ""
 
     /// The source's models, then any you added by ID that it doesn't list.
     private var items: [ModelCatalog.Item] {
-        let added = settings.config.models.filter { $0.source == source }
+        let added = settings.config.models.filter { $0.source.id == source.id }
         let extra = added.filter { entry in !catalog.contains { $0.id == entry.id } }.map { ModelCatalog.Item(id: $0.id, name: $0.name) }
         return catalog + extra
     }
 
     var body: some View {
         Form {
-            Section {
-                connection
-            } header: {
-                Text(source.title)
-            } footer: {
-                Text(footer).foregroundStyle(.secondary)
+            switch source {
+            case .account(let account):
+                AccountSection(account: account, settings: settings, secrets: secrets, hasKey: $hasKey, onError: { message = $0 }) {
+                    Task { await load() }
+                }
+            default:
+                Section {
+                    LabeledContent("Status", value: status)
+                } header: {
+                    Text(source.title)
+                } footer: {
+                    Text(footer).foregroundStyle(.secondary)
+                }
             }
             Section("Models") {
                 if isLoading {
@@ -76,9 +106,9 @@ private struct SourceModelsView: View {
                     Text(emptyText).foregroundStyle(.secondary)
                 }
                 ForEach(items) { item in ModelRow(item: item, source: source, settings: settings, onError: { message = $0 }) }
-                if source == .claudeCode {
+                if source != .appleIntelligence {
                     HStack {
-                        TextField("Exact model ID", text: $customID, prompt: Text("claude-opus-5-5"))
+                        TextField("Exact model ID", text: $customID, prompt: Text(idExample))
                         Button("Add") { add(customID) }
                             .disabled(customID.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -87,49 +117,41 @@ private struct SourceModelsView: View {
             if let message {
                 Text(message).foregroundStyle(.red)
             }
+            if case .account(let account) = source {
+                DeleteAccountSection(account: account, settings: settings, secrets: secrets, onError: { message = $0 }, onDeleted: onDeleted)
+            }
         }
         .formStyle(.grouped)
         .task { await load() }
     }
 
-    @ViewBuilder
-    private var connection: some View {
+    private var status: String {
         switch source {
-        case .claudeCode:
-            LabeledContent("Status", value: ClaudeCodeProvider.installedExecutable.map { "Installed at \($0.path)" } ?? "Not installed")
-        case .anthropicAPI:
-            SecureField("API key", text: $apiKey, prompt: Text(hasKey ? "Saved in the Keychain" : "sk-ant-..."))
-            HStack {
-                Spacer()
-                if hasKey { Button("Remove Key", role: .destructive) { saveKey(nil) } }
-                Button("Save Key") { saveKey(apiKey) }
-                    .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        case .appleIntelligence:
-            LabeledContent("Status", value: Self.appleStatus)
-        case .localServer:
-            HStack {
-                TextField("Address", text: $address, prompt: Text("http://localhost:11434"))
-                Button("Connect") { saveAddress() }
-            }
+        case .claudeCode: ClaudeCodeProvider.installedExecutable.map { "Installed at \($0.path)" } ?? "Not installed"
+        default: Self.appleStatus
         }
     }
 
     private var footer: String {
         switch source {
         case .claudeCode: "Uses the account you're signed in to in Claude Code. To sign in, run claude in Terminal, then /login. These names always mean the latest version; add an exact ID for a fixed one."
-        case .anthropicAPI: "Pay per use with a key from platform.claude.com. The models below come from the API. The key is kept in your Keychain, never in the settings file."
-        case .appleIntelligence: "Runs on this Mac, private and offline."
-        case .localServer: "Models you've downloaded in Ollama (port 11434) or LM Studio (port 1234)."
+        default: "Runs on this Mac, private and offline."
+        }
+    }
+
+    private var idExample: String {
+        guard case .account(let account) = source else { return "claude-opus-5-5" }
+        return switch account.kind {
+        case .anthropic: "claude-opus-5-5"
+        case .openai: "gpt-5.5"
+        case .openaiCompatible: "qwen3:8b"
         }
     }
 
     private var emptyText: String {
-        switch source {
-        case .anthropicAPI: hasKey ? "No models found for this key." : "Save an API key to see its models."
-        case .localServer: "No models found. Start Ollama or LM Studio, then Connect."
-        default: "No models."
-        }
+        guard case .account(let account) = source else { return "No models." }
+        if account.kind != .openaiCompatible, !hasKey { return "Save an API key to see its models." }
+        return account.kind == .openaiCompatible ? "No models found. Start the server, or check its address." : "No models found for this key."
     }
 
     static var appleStatus: String {
@@ -143,70 +165,45 @@ private struct SourceModelsView: View {
     }
 
     private func load() async {
-        address = settings.config.localServerURL.absoluteString
-        hasKey = secrets.secret(AnthropicAPIProvider.apiKeyName) != nil
         message = nil
         switch source {
         case .claudeCode:
             catalog = ModelCatalog.claudeCodeAliases
         case .appleIntelligence:
             catalog = [ModelCatalog.Item(id: "default", name: "Apple Intelligence")]
-        case .anthropicAPI:
-            guard let key = secrets.secret(AnthropicAPIProvider.apiKeyName) else { catalog = []; return }
-            await fetch { try await ModelCatalog.anthropicModels(key: key) }
-        case .localServer:
-            await fetch { try await ModelCatalog.localModels(baseURL: settings.config.localServerURL) }
-        }
-    }
-
-    private func fetch(_ list: () async throws -> [ModelCatalog.Item]) async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            catalog = try await list()
-        } catch {
-            catalog = []
-            message = error.localizedDescription
+        case .account(let account):
+            let key = secrets.secret(account.secretName)
+            hasKey = key != nil
+            guard key != nil || account.kind == .openaiCompatible else { catalog = []; return }
+            isLoading = true
+            defer { isLoading = false }
+            do {
+                catalog = try await ModelCatalog.models(for: account, key: key)
+            } catch {
+                catalog = []
+                message = error.localizedDescription
+            }
         }
     }
 
     private func add(_ id: String) {
         let id = id.trimmingCharacters(in: .whitespaces)
         ModelRow.change(settings, onError: { message = $0 }) { models in
-            guard !models.contains(where: { $0["source"] as? String == source.rawValue && $0["id"] as? String == id }) else { return }
-            models.append(["source": source.rawValue, "id": id])
+            guard !models.contains(where: { $0["source"] as? String == source.id && $0["id"] as? String == id }) else { return }
+            models.append(["source": source.id, "id": id])
         }
         customID = ""
     }
-
-    private func saveKey(_ key: String?) {
-        do {
-            try secrets.setSecret(key?.trimmingCharacters(in: .whitespacesAndNewlines), for: AnthropicAPIProvider.apiKeyName)
-            apiKey = ""
-            Task { await load() }
-        } catch {
-            message = error.localizedDescription
-        }
-    }
-
-    private func saveAddress() {
-        do throws(ConfigError) {
-            try settings.change { $0["localServerURL"] = address == Config().localServerURL.absoluteString ? nil : address }
-            Task { await load() }
-        } catch {
-            message = error.message
-        }
-    }
 }
 
-/// One model: whether it's in the picker and, for Claude, its default effort.
+/// One model: whether it's in the picker and, for models that take one, its default effort.
 private struct ModelRow: View {
     let item: ModelCatalog.Item
     let source: ModelSource
     let settings: SettingsStore
     let onError: (String) -> Void
 
-    private var entry: ModelEntry? { settings.config.models.first { $0.source == source && $0.id == item.id } }
+    private var entry: ModelEntry? { settings.config.models.first { $0.source.id == source.id && $0.id == item.id } }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -234,11 +231,11 @@ private struct ModelRow: View {
                 set: { on in
                     Self.change(settings, onError: onError) { models in
                         if on {
-                            var added: [String: Any] = ["source": source.rawValue, "id": item.id]
+                            var added: [String: Any] = ["source": source.id, "id": item.id]
                             if item.name != item.id { added["name"] = item.name }
                             models.append(added)
                         } else {
-                            models.removeAll { $0["source"] as? String == source.rawValue && $0["id"] as? String == item.id }
+                            models.removeAll { $0["source"] as? String == source.id && $0["id"] as? String == item.id }
                         }
                     }
                 }
@@ -251,7 +248,7 @@ private struct ModelRow: View {
 
     private func update(_ edit: @escaping (inout [String: Any]) -> Void) {
         Self.change(settings, onError: onError) { models in
-            guard let index = models.firstIndex(where: { $0["source"] as? String == source.rawValue && $0["id"] as? String == item.id }) else { return }
+            guard let index = models.firstIndex(where: { $0["source"] as? String == source.id && $0["id"] as? String == item.id }) else { return }
             edit(&models[index])
         }
     }

@@ -46,6 +46,7 @@ final class InMemorySecretStore: SecretStore {
 final class AnthropicAPIProviderTests: XCTestCase {
     private var session: URLSession!
     private let secrets = InMemorySecretStore()
+    private let account = Account(id: "anthropic", name: "Anthropic", kind: .anthropic)
 
     override func setUp() {
         super.setUp()
@@ -53,7 +54,7 @@ final class AnthropicAPIProviderTests: XCTestCase {
         configuration.protocolClasses = [StubURLProtocol.self]
         session = URLSession(configuration: configuration)
         StubURLProtocol.status = 200
-        secrets.values[AnthropicAPIProvider.apiKeyName] = "sk-ant-test"
+        secrets.values[account.secretName] = "sk-ant-test"
     }
 
     private func events(_ events: [String]) -> String {
@@ -70,12 +71,14 @@ final class AnthropicAPIProviderTests: XCTestCase {
             #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
         ])
         var updates: [String] = []
-        try await AnthropicAPIProvider(model: "claude-opus-5-5", secrets: secrets, session: session).generate(messages: [
+        try await AnthropicAPIProvider(account: account, model: "claude-opus-5-5", secrets: secrets, session: session).generate(messages: [
             ChatMessage(role: .user, content: "Hi"), ChatMessage(role: .assistant, content: "Hey"), ChatMessage(role: .user, content: "Again"),
         ]) { updates.append($0) }
 
         XCTAssertEqual(updates, ["Hello", "Hello there"])
         let request = try XCTUnwrap(StubURLProtocol.lastRequest)
+        XCTAssertEqual(request.url?.absoluteString, "https://api.anthropic.com/v1/messages")
+        XCTAssertNil(request.value(forHTTPHeaderField: "authorization"))
         XCTAssertEqual(request.value(forHTTPHeaderField: "x-api-key"), "sk-ant-test")
         XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-version"), "2026-10-21")
         XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-beta"), "server-side-fallback-2026-07-01")
@@ -88,7 +91,7 @@ final class AnthropicAPIProviderTests: XCTestCase {
 
     func testHaikuHasNoServerSideFallback() async throws {
         StubURLProtocol.body = events([#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#])
-        try await AnthropicAPIProvider(model: "claude-haiku-5-5", secrets: secrets, session: session)
+        try await AnthropicAPIProvider(account: account, model: "claude-haiku-5-5", secrets: secrets, session: session)
             .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
         XCTAssertNil(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "anthropic-beta"))
         XCTAssertNil(StubURLProtocol.lastBody?["fallbacks"])
@@ -101,7 +104,7 @@ final class AnthropicAPIProviderTests: XCTestCase {
         ])
         var updates: [String] = []
         do {
-            try await AnthropicAPIProvider(model: "claude-opus-5-5", secrets: secrets, session: session)
+            try await AnthropicAPIProvider(account: account, model: "claude-opus-5-5", secrets: secrets, session: session)
                 .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { updates.append($0) }
             XCTFail("A refusal must fail the reply")
         } catch ChatGenerationError.refused {
@@ -115,12 +118,24 @@ final class AnthropicAPIProviderTests: XCTestCase {
         await assertFails(containing: "Check it in Settings")
 
         secrets.values = [:]
-        await assertFails(containing: "Add your Anthropic API key in Settings")
+        await assertFails(containing: "Add your API key for Anthropic in Settings › Models")
+    }
+
+    func testAGatewayGetsItsAddressAndABearerKey() async throws {
+        let gateway = Account(id: "gocode", name: "GoCode", kind: .anthropic, baseURL: URL(string: "https://gateway.example.com"), keyHeader: .bearer)
+        secrets.values[gateway.secretName] = "sk-gateway"
+        StubURLProtocol.body = events([#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#])
+        try await AnthropicAPIProvider(account: gateway, model: "claude-opus-5-5", secrets: secrets, session: session)
+            .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
+        let request = try XCTUnwrap(StubURLProtocol.lastRequest)
+        XCTAssertEqual(request.url?.absoluteString, "https://gateway.example.com/v1/messages")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "authorization"), "Bearer sk-gateway")
+        XCTAssertNil(request.value(forHTTPHeaderField: "x-api-key"))
     }
 
     private func assertFails(containing text: String) async {
         do {
-            try await AnthropicAPIProvider(model: "claude-opus-5-5", secrets: secrets, session: session)
+            try await AnthropicAPIProvider(account: account, model: "claude-opus-5-5", secrets: secrets, session: session)
                 .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
             XCTFail("Expected an error")
         } catch {

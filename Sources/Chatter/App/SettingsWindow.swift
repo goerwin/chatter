@@ -28,7 +28,7 @@ struct SettingsWindow: View {
         .background(ThinScrollers(trigger: settings.selectedTab))
         .safeAreaInset(edge: .bottom) {
             HStack {
-                Text("Saved in the settings file, except your API key.")
+                Text("Saved in the settings file, except API keys.")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Open Settings File", action: settings.open)

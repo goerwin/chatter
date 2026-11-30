@@ -18,16 +18,22 @@ enum ModelRouter {
     /// - Parameter instructions: your instructions from Settings, read for each reply.
     static func providers(
         secrets: any SecretStore,
-        localServerURL: @escaping @MainActor () -> URL,
         instructions: @escaping @MainActor () -> String?
     ) -> MakeProvider {
         { entry, effort, chatInstructions in
             let instructions = ChatInstructions.compose(custom: instructions(), chat: chatInstructions)
             return switch entry.source {
             case .claudeCode: ClaudeCodeProvider(model: entry.id, effort: effort, instructions: instructions)
-            case .anthropicAPI: AnthropicAPIProvider(model: entry.id, effort: effort, instructions: instructions, secrets: secrets)
             case .appleIntelligence: FoundationModelsProvider(instructions: instructions)
-            case .localServer: LocalServerProvider(baseURL: localServerURL(), model: entry.id, instructions: instructions)
+            case .account(let account):
+                switch account.kind {
+                case .anthropic:
+                    AnthropicAPIProvider(account: account, model: entry.id, effort: effort, instructions: instructions, secrets: secrets)
+                case .openai:
+                    OpenAIProvider(account: account, model: entry.id, effort: effort, instructions: instructions, secrets: secrets)
+                case .openaiCompatible:
+                    OpenAICompatibleProvider(account: account, model: entry.id, instructions: instructions, secrets: secrets)
+                }
             }
         }
     }

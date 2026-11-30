@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The composer's model pull-down: your models grouped by source, then Manage Models….
+/// The composer's model pull-down: your models grouped by source (Claude Code, an account's
+/// name…), then Manage Models….
 /// With no models it reads "Add a Model…" and opens Settings.
 struct ModelPicker: NSViewRepresentable {
     static let identifier = NSUserInterfaceItemIdentifier("modelPicker")
@@ -23,15 +24,17 @@ struct ModelPicker: NSViewRepresentable {
         coordinator.select = { key in selection.key = key }
         coordinator.onManage = onManage
         let selected = selection.entry(in: models)
-        let state = models.map(\.key) + [selected?.key ?? ""]
+        // Titles too: renaming an account renames its section.
+        let state = models.map { "\($0.key)\t\($0.name)\t\($0.source.title)" } + [selected?.key ?? ""]
         if coordinator.builtFor != state {
             coordinator.builtFor = state
             let menu = button.menu!
             menu.removeAllItems()
             menu.addItem(NSMenuItem(title: selected?.name ?? "Add a Model…", action: nil, keyEquivalent: ""))
-            for source in ModelSource.allCases {
+            var sources: [ModelSource] = []
+            for entry in models where !sources.contains(entry.source) { sources.append(entry.source) }
+            for source in sources {
                 let entries = models.filter { $0.source == source }
-                guard !entries.isEmpty else { continue }
                 menu.addItem(.sectionHeader(title: source.title))
                 for entry in entries {
                     let item = NSMenuItem(title: entry.name, action: #selector(Coordinator.choose(_:)), keyEquivalent: "")

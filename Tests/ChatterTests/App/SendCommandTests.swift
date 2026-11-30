@@ -82,7 +82,7 @@ final class SendCommandModelTests: XCTestCase {
     private let models = [
         ModelEntry(source: .claudeCode, id: "haiku", name: "Haiku"),
         ModelEntry(source: .claudeCode, id: "opus", name: "Opus"),
-        ModelEntry(source: .anthropicAPI, id: "opus", name: "Opus API"),
+        ModelEntry(source: .account(Account(id: "work", name: "Work", kind: .anthropic)), id: "opus", name: "Opus API"),
         ModelEntry(source: .appleIntelligence, id: "default", name: "Apple Intelligence"),
     ]
 
@@ -92,13 +92,13 @@ final class SendCommandModelTests: XCTestCase {
         }
         XCTAssertNil(try parse([]).model, "Without them, Settings' defaults apply")
         XCTAssertEqual(try parse(["--model", "HAIKU", "--effort", "low"]).model, ModelSelection(key: "claudeCode:haiku", effort: .low))
-        XCTAssertEqual(try parse(["--model", "Opus API"]).model, ModelSelection(key: "anthropicAPI:opus"))
+        XCTAssertEqual(try parse(["--model", "Opus API"]).model, ModelSelection(key: "work:opus"))
         XCTAssertEqual(try parse(["--model", "claudeCode:opus"]).model, ModelSelection(key: "claudeCode:opus"))
         XCTAssertEqual(try parse(["--effort", "max"]).model, ModelSelection(effort: .max))
 
         for (arguments, problem) in [
-            (["--model", "gpt"], "There's no model \"gpt\" in Settings › Models. Models: claudeCode:haiku, claudeCode:opus, anthropicAPI:opus, appleIntelligence:default."),
-            (["--model", "opus"], "\"opus\" matches several models. Use one of: claudeCode:opus, anthropicAPI:opus."),
+            (["--model", "gpt"], "There's no model \"gpt\" in Settings › Models. Models: claudeCode:haiku, claudeCode:opus, work:opus, appleIntelligence:default."),
+            (["--model", "opus"], "\"opus\" matches several models. Use one of: claudeCode:opus, work:opus."),
             (["--effort", "huge"], "--effort must be one of low, medium, high, xhigh, max."),
             (["--model", "default", "--effort", "low"], "Apple Intelligence doesn't take an effort level."),
         ] {

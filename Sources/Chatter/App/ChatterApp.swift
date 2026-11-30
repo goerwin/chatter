@@ -32,9 +32,7 @@ struct ChatterApp: App {
         let lastUsed = LastUsed()
         let settings = SettingsStore()
         _settings = State(initialValue: settings)
-        let make = ModelRouter.providers(
-            secrets: secrets, localServerURL: { settings.config.localServerURL }, instructions: { settings.config.instructions }
-        )
+        let make = ModelRouter.providers(secrets: secrets, instructions: { settings.config.instructions })
         let chats = ChatsModel(storage: FileChatStorage.default, lastSelection: lastUsed.selection, openChatID: lastUsed.openChat,
             defaultSelection: { settings.config.defaultSelection }
         ) { selection, instructions in

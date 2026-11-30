@@ -6,6 +6,7 @@ import XCTest
 @MainActor
 final class ModelSetupTests: XCTestCase {
     private var session: URLSession!
+    private let local = Account(id: "local", name: "Local", kind: .openaiCompatible)
 
     override func setUp() {
         super.setUp()
@@ -17,21 +18,39 @@ final class ModelSetupTests: XCTestCase {
 
     func testTheModelsSettingKeepsOrderAndExplainsMistakes() throws {
         let config = try Config.parse(Data(#"""
-        { "models": [
+        {
+          "models": [
             { "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" },
-            { "source": "localServer", "id": "qwen3:8b" }
-        ] }
+            { "source": "local", "id": "qwen3:8b" },
+            { "source": "gocode", "id": "claude-opus-5-5", "effort": "max" }
+          ],
+          "accounts": [
+            { "id": "local", "name": "Local", "type": "openaiCompatible", "baseURL": "http://localhost:1234/" },
+            { "id": "gocode", "name": "GoCode", "type": "anthropic", "baseURL": "https://gateway.example.com", "keyHeader": "bearer" }
+          ],
+          "defaultModel": "gocode:claude-opus-5-5"
+        }
         """#.utf8))
-        XCTAssertEqual(config.models.map(\.key), ["claudeCode:opus", "localServer:qwen3:8b"])
+        XCTAssertEqual(config.models.map(\.key), ["claudeCode:opus", "local:qwen3:8b", "gocode:claude-opus-5-5"])
         XCTAssertEqual(config.models[0].effort, .high)
         XCTAssertEqual(config.models[1].name, "qwen3:8b")
+        XCTAssertEqual(config.accounts[0].url.absoluteString, "http://localhost:1234", "No trailing slash")
+        XCTAssertEqual(config.accounts[1].keyHeader, .bearer)
+        XCTAssertEqual(config.models[2].source.title, "GoCode")
 
         for (json, expected) in [
             (#"{ "models": [{ "source": "openai", "id": "x" }] }"#, "must be one of"),
             (#"{ "models": [{ "source": "claudeCode" }] }"#, #""models[0].id""#),
-            (#"{ "models": [{ "source": "localServer", "id": "x", "effort": "high" }] }"#, "only applies to Claude"),
+            (#"{ "accounts": [{ "id": "l", "name": "L", "type": "openaiCompatible" }], "models": [{ "source": "l", "id": "x", "effort": "high" }] }"#, "doesn't apply to L models"),
             (#"{ "models": [{ "source": "claudeCode", "id": "opus" }, { "source": "claudeCode", "id": "opus" }] }"#, "listed twice"),
-            (#"{ "localServerURL": "localhost" }"#, "must be a web address"),
+            (#"{ "accounts": [{ "id": "Work", "name": "W", "type": "anthropic" }] }"#, "lower case letters"),
+            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "anthropic" }, { "id": "w", "name": "X", "type": "openai" }] }"#, "Two accounts"),
+            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "gemini" }] }"#, #""accounts[0].type" must be one of"#),
+            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "baseURL": "localhost" }] }"#, "must be a web address"),
+            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "keyHeader": "bearer" }] }"#, "only applies to Anthropic"),
+            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "apiKey": "sk" }] }"#, #"unknown field "apiKey""#),
+            (#"{ "defaultModel": "work:opus" }"#, #""defaultModel" must be a source"#),
+            (#"{ "localServerURL": "http://localhost:11434" }"#, "Unknown setting"),
         ] {
             XCTAssertThrowsError(try Config.parse(Data(json.utf8)), json) { error in
                 XCTAssertTrue((error as? ConfigError)?.message.contains(expected) == true, "\(error)")
@@ -97,22 +116,47 @@ final class ModelSetupTests: XCTestCase {
             "[DONE]",
         ].map { "data: \($0)\n\n" }.joined()
         var updates: [String] = []
-        try await LocalServerProvider(baseURL: URL(string: "http://localhost:11434")!, model: "qwen3:8b", session: session)
+        let secrets = InMemorySecretStore()
+        try await OpenAICompatibleProvider(account: local, model: "qwen3:8b", secrets: secrets, session: session)
             .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { updates.append($0) }
         XCTAssertEqual(updates, ["Hel", "Hello"])
         XCTAssertEqual(StubURLProtocol.lastRequest?.url?.absoluteString, "http://localhost:11434/v1/chat/completions")
+        XCTAssertNil(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "authorization"), "Local servers take no key")
         XCTAssertEqual(StubURLProtocol.lastBody?["model"] as? String, "qwen3:8b")
+
+        let gateway = Account(id: "gateway", name: "Gateway", kind: .openaiCompatible, baseURL: URL(string: "https://gateway.example.com"))
+        secrets.values[gateway.secretName] = "sk-gateway"
+        try await OpenAICompatibleProvider(account: gateway, model: "gpt-5.5", secrets: secrets, session: session)
+            .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.absoluteString, "https://gateway.example.com/v1/chat/completions")
+        XCTAssertEqual(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "authorization"), "Bearer sk-gateway")
     }
 
-    func testModelListsComeFromTheSource() async throws {
+    func testModelListsComeFromTheAccount() async throws {
         StubURLProtocol.body = #"{"data":[{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5"},{"id":"claude-haiku-5-5","display_name":"Claude Haiku 5.5"}]}"#
-        let anthropic = try await ModelCatalog.anthropicModels(key: "sk-ant-test", session: session)
+        let gateway = Account(id: "gocode", name: "GoCode", kind: .anthropic, baseURL: URL(string: "https://gateway.example.com"), keyHeader: .bearer)
+        let anthropic = try await ModelCatalog.models(for: gateway, key: "sk-gateway", session: session)
         XCTAssertEqual(anthropic, [.init(id: "claude-opus-5-5", name: "Claude Opus 5.5"), .init(id: "claude-haiku-5-5", name: "Claude Haiku 5.5")])
-        XCTAssertEqual(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "x-api-key"), "sk-ant-test")
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.absoluteString, "https://gateway.example.com/v1/models?limit=100")
+        XCTAssertEqual(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "authorization"), "Bearer sk-gateway")
+
+        StubURLProtocol.body = #"{"data":[{"id":"gpt-5.5"},{"id":"text-embedding-3-large"},{"id":"gpt-4o-mini-tts"},{"id":"gpt-5.5-mini"}]}"#
+        let openAI = try await ModelCatalog.models(for: Account(id: "openai", name: "OpenAI", kind: .openai), key: "sk-test", session: session)
+        XCTAssertEqual(openAI.map(\.id), ["gpt-5.5", "gpt-5.5-mini"], "Only models that chat")
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.absoluteString, "https://api.openai.com/v1/models")
 
         StubURLProtocol.body = #"{"data":[{"id":"qwen3:8b"},{"id":"llama3.2:3b"}]}"#
-        let local = try await ModelCatalog.localModels(baseURL: URL(string: "http://localhost:1234")!, session: session)
-        XCTAssertEqual(local.map(\.id), ["llama3.2:3b", "qwen3:8b"])
+        let models = try await ModelCatalog.models(for: local, key: nil, session: session)
+        XCTAssertEqual(models.map(\.id), ["llama3.2:3b", "qwen3:8b"])
+
+        StubURLProtocol.status = 401
+        StubURLProtocol.body = #"{"error":{"message":"bad key"}}"#
+        do {
+            _ = try await ModelCatalog.models(for: Account(id: "openai", name: "OpenAI", kind: .openai), key: "sk-bad", session: session)
+            XCTFail("A rejected key must explain itself")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "OpenAI didn't accept the API key. Check it in Settings › Models.")
+        }
     }
 
     func testWithoutModelsThePickerOffersToAddOne() async throws {
@@ -132,13 +176,14 @@ final class ModelSetupTests: XCTestCase {
 
         StubURLProtocol.body = "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n"
         let secrets = InMemorySecretStore()
-        secrets.values[AnthropicAPIProvider.apiKeyName] = "sk-ant-test"
-        try await AnthropicAPIProvider(model: "claude-opus-5-5", instructions: instructions, secrets: secrets, session: session)
+        let anthropic = Account(id: "anthropic", name: "Anthropic", kind: .anthropic)
+        secrets.values[anthropic.secretName] = "sk-ant-test"
+        try await AnthropicAPIProvider(account: anthropic, model: "claude-opus-5-5", instructions: instructions, secrets: secrets, session: session)
             .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
         XCTAssertEqual(StubURLProtocol.lastBody?["system"] as? String, instructions)
 
         StubURLProtocol.body = "data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\ndata: [DONE]\n\n"
-        try await LocalServerProvider(baseURL: URL(string: "http://localhost:11434")!, model: "qwen3:8b", instructions: instructions, session: session)
+        try await OpenAICompatibleProvider(account: local, model: "qwen3:8b", instructions: instructions, secrets: secrets, session: session)
             .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
         let sent = StubURLProtocol.lastBody?["messages"] as? [[String: String]]
         XCTAssertEqual(sent?.first, ["role": "system", "content": instructions])

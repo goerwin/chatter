@@ -27,20 +27,61 @@ extension Config {
             config.instructions = try Config.string(value, "instructions")
         },
         Setting(
+            key: "accounts", defaultValue: "none",
+            values: #"`[{ "id": "work", "name": "Work", "type": "anthropic", "baseURL": "https://…", "keyHeader": "bearer" }]`"#,
+            summary: "API accounts, like a company gateway. Add them in Settings › Models; their keys stay in the Keychain. `type` is `anthropic`, `openai` or `openaiCompatible`. `baseURL` is optional, without `/v1` (defaults: Anthropic's, OpenAI's, or `http://localhost:11434`). `keyHeader` is `x-api-key` (default) or `bearer`, Anthropic only."
+        ) { value, config throws(ConfigError) in
+            guard let list = value as? [Any] else {
+                throw ConfigError(message: "\"accounts\" must be a list, like [{ \"id\": \"work\", \"name\": \"Work\", \"type\": \"anthropic\" }].")
+            }
+            var ids: Set<String> = []
+            config.accounts = try list.enumerated().map { index, item throws(ConfigError) in
+                let label = "accounts[\(index)]"
+                guard let item = item as? [String: Any] else { throw ConfigError(message: "\"\(label)\" must be an object.") }
+                guard let id = item["id"] as? String, Account.isValidID(id) else {
+                    throw ConfigError(message: "\"\(label).id\" must be lower case letters, digits and dashes, like \"work\".")
+                }
+                guard ids.insert(id).inserted else { throw ConfigError(message: "Two accounts have the ID \"\(id)\".") }
+                guard let name = item["name"] as? String, !name.trimmingCharacters(in: .whitespaces).isEmpty else {
+                    throw ConfigError(message: "\"\(label).name\" must be the name Settings shows, like \"Work\".")
+                }
+                guard let kind = (item["type"] as? String).flatMap(Account.Kind.init(rawValue:)) else {
+                    throw ConfigError(message: "\"\(label).type\" must be one of \(Account.Kind.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
+                }
+                var account = Account(id: id, name: name, kind: kind)
+                if let raw = item["baseURL"] {
+                    guard let url = (raw as? String).flatMap(Account.baseURL(from:)) else {
+                        throw ConfigError(message: "\"\(label).baseURL\" must be a web address, like \"https://api.anthropic.com\".")
+                    }
+                    account.baseURL = url
+                }
+                if let raw = item["keyHeader"] {
+                    guard kind == .anthropic else { throw ConfigError(message: "\"\(label).keyHeader\" only applies to Anthropic accounts.") }
+                    guard let header = (raw as? String).flatMap(Account.KeyHeader.init(rawValue:)) else {
+                        throw ConfigError(message: "\"\(label).keyHeader\" must be \"x-api-key\" or \"bearer\".")
+                    }
+                    account.keyHeader = header
+                }
+                let unknown = Set(item.keys).subtracting(["id", "name", "type", "baseURL", "keyHeader"])
+                if let key = unknown.sorted().first { throw ConfigError(message: "\"\(label)\" has an unknown field \"\(key)\".") }
+                return account
+            }
+        },
+        Setting(
             key: "models", defaultValue: "none",
             values: #"`[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]`"#,
-            summary: "The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `anthropicAPI`, `appleIntelligence` or `localServer`; `name` and `effort` (`low` to `max`, Claude only) are optional."
+            summary: "The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `appleIntelligence` or an account's `id`; `name` and `effort` (`low` to `max`; Claude Code, Anthropic and OpenAI) are optional."
         ) { value, config throws(ConfigError) in
             guard let list = value as? [Any] else {
                 throw ConfigError(message: "\"models\" must be a list, like [{ \"source\": \"claudeCode\", \"id\": \"opus\" }].")
             }
+            let sources = ModelSource.builtIn + config.accounts.map(ModelSource.account)
             var keys: Set<String> = []
             config.models = try list.enumerated().map { index, item throws(ConfigError) in
                 let label = "models[\(index)]"
                 guard let item = item as? [String: Any] else { throw ConfigError(message: "\"\(label)\" must be an object.") }
-                let sources = ModelSource.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")
-                guard let source = (item["source"] as? String).flatMap(ModelSource.init(rawValue:)) else {
-                    throw ConfigError(message: "\"\(label).source\" must be one of \(sources).")
+                guard let source = sources.first(where: { $0.id == item["source"] as? String }) else {
+                    throw ConfigError(message: "\"\(label).source\" must be one of \(sources.map { "\"\($0.id)\"" }.joined(separator: ", ")).")
                 }
                 guard let id = item["id"] as? String, !id.trimmingCharacters(in: .whitespaces).isEmpty else {
                     throw ConfigError(message: "\"\(label).id\" must be the model's name at its source, like \"opus\".")
@@ -50,11 +91,11 @@ extension Config {
                     guard let parsed = (raw as? String).flatMap(Effort.init(rawValue:)) else {
                         throw ConfigError(message: "\"\(label).effort\" must be one of \(Effort.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
                     }
-                    guard source.supportsEffort else { throw ConfigError(message: "\"\(label).effort\" only applies to Claude models.") }
+                    guard source.supportsEffort else { throw ConfigError(message: "\"\(label).effort\" doesn't apply to \(source.title) models.") }
                     effort = parsed
                 }
                 let entry = ModelEntry(source: source, id: id, name: (item["name"] as? String) ?? id, effort: effort)
-                guard keys.insert(entry.key).inserted else { throw ConfigError(message: "\"\(id)\" from \(source.rawValue) is listed twice in \"models\".") }
+                guard keys.insert(entry.key).inserted else { throw ConfigError(message: "\"\(id)\" from \(source.id) is listed twice in \"models\".") }
                 return entry
             }
         },
@@ -63,29 +104,21 @@ extension Config {
             summary: "The model `Chatter send` uses without `--model`. Set it in Settings › General."
         ) { value, config throws(ConfigError) in
             let key = try Config.string(value, "defaultModel")
-            guard let source = key.split(separator: ":", maxSplits: 1).first.flatMap({ ModelSource(rawValue: String($0)) }),
-                  key.count > source.rawValue.count + 1 else {
+            let sources = ModelSource.builtIn.map(\.id) + config.accounts.map(\.id)
+            guard let source = key.split(separator: ":", maxSplits: 1).first.map(String.init), sources.contains(source),
+                  key.count > source.count + 1 else {
                 throw ConfigError(message: "\"defaultModel\" must be a source and a model ID, like \"claudeCode:haiku\".")
             }
             config.defaultModel = key
         },
         Setting(
             key: "defaultEffort", defaultValue: "the model's own", values: "`\"low\"`, `\"medium\"`, `\"high\"`, `\"xhigh\"`, `\"max\"`",
-            summary: "The effort `Chatter send` uses without `--effort`, for Claude models. Set it in Settings › General."
+            summary: "The effort `Chatter send` uses without `--effort`, for models that take one. Set it in Settings › General."
         ) { value, config throws(ConfigError) in
             guard let effort = Effort(rawValue: try Config.string(value, "defaultEffort")) else {
                 throw ConfigError(message: "\"defaultEffort\" must be one of \(Effort.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
             }
             config.defaultEffort = effort
-        },
-        Setting(
-            key: "localServerURL", defaultValue: "`\"http://localhost:11434\"` (Ollama)", values: "a web address",
-            summary: "Where your local server listens. LM Studio uses `http://localhost:1234`."
-        ) { value, config throws(ConfigError) in
-            guard let url = URL(string: try Config.string(value, "localServerURL")), url.scheme?.hasPrefix("http") == true, url.host != nil else {
-                throw ConfigError(message: "\"localServerURL\" must be a web address, like \"http://localhost:11434\".")
-            }
-            config.localServerURL = url
         },
         Setting(
             key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }`"#,

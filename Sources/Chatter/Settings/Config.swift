@@ -15,6 +15,8 @@ struct Config: Equatable, Sendable {
     var accentColor: ThemeColor?
     /// Command title ("Chat: Next Chat") to its shortcut; nil removes the shortcut.
     var shortcuts: [String: Shortcut?] = [:]
+    /// API accounts, like your company's gateway. Their keys are in the Keychain.
+    var accounts: [Account] = []
     /// The models in the picker, in order. Empty until you add some in Settings.
     var models: [ModelEntry] = []
     /// The model `Chatter send` uses without `--model`, as a `ModelEntry.key` like
@@ -24,8 +26,6 @@ struct Config: Equatable, Sendable {
     var defaultEffort: Effort?
     /// Your instructions for every chat, sent to every model after Chatter's own.
     var instructions: String?
-    /// Where Ollama, LM Studio or another OpenAI-compatible server listens.
-    var localServerURL = URL(string: "http://localhost:11434")!
 
     /// The model and effort for `Chatter send`, if you chose them.
     var defaultSelection: ModelSelection? {
@@ -81,11 +81,12 @@ extension Config {
             throw ConfigError(message: "It isn't valid JSON" + (detail.map { ": \($0)" } ?? "."))
         }
         guard let values = json as? [String: Any] else { throw ConfigError(message: "It must be a JSON object: { ... }.") }
-        for key in values.keys.sorted() {
-            guard let setting = settings.first(where: { $0.key == key }) else {
-                throw ConfigError(message: "Unknown setting \"\(key)\". Settings are listed in the README.")
-            }
-            try setting.read(values[key]!, &config)
+        if let unknown = values.keys.sorted().first(where: { key in !settings.contains { $0.key == key } }) {
+            throw ConfigError(message: "Unknown setting \"\(unknown)\". Settings are listed in the README.")
+        }
+        // In the list's order: models refer to accounts, so accounts come first.
+        for setting in settings {
+            if let value = values[setting.key] { try setting.read(value, &config) }
         }
         return config
     }

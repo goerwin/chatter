@@ -12,7 +12,7 @@ enum SendCommand {
       --replace             Clear the named chat's messages and instructions first.
       --model MODEL         A model from Settings › Models, by name, ID or "source:id".
                             Default: Settings' default model.
-      --effort LEVEL        low, medium, high, xhigh or max (Claude models).
+      --effort LEVEL        low, medium, high, xhigh or max (Claude and OpenAI).
                             Default: Settings' default effort.
       MESSAGE               The message to send. Use - to read it from standard input.
     """

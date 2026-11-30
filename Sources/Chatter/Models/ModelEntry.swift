@@ -1,20 +1,37 @@
 import Foundation
 
-/// Where a model comes from.
-enum ModelSource: String, CaseIterable, Sendable {
-    case claudeCode, anthropicAPI, appleIntelligence, localServer
+/// Where a model comes from: one of the built-in sources, or an account you added.
+enum ModelSource: Hashable, Sendable {
+    case claudeCode
+    case appleIntelligence
+    case account(Account)
+
+    static let builtIn: [ModelSource] = [.claudeCode, .appleIntelligence]
+
+    /// What the settings file calls it: "claudeCode", "appleIntelligence" or an account's ID.
+    var id: String {
+        switch self {
+        case .claudeCode: "claudeCode"
+        case .appleIntelligence: "appleIntelligence"
+        case .account(let account): account.id
+        }
+    }
 
     var title: String {
         switch self {
         case .claudeCode: "Claude Code"
-        case .anthropicAPI: "Anthropic API"
         case .appleIntelligence: "Apple Intelligence"
-        case .localServer: "Local Server"
+        case .account(let account): account.name
         }
     }
 
-    /// Only Claude models take an effort level.
-    var supportsEffort: Bool { self == .claudeCode || self == .anthropicAPI }
+    var supportsEffort: Bool {
+        switch self {
+        case .claudeCode: true
+        case .appleIntelligence: false
+        case .account(let account): account.kind != .openaiCompatible
+        }
+    }
 }
 
 /// How hard a model thinks before it answers.
@@ -54,7 +71,7 @@ struct ModelEntry: Equatable, Hashable, Sendable {
     var effort: Effort?
 
     /// Identifies the entry across launches.
-    var key: String { "\(source.rawValue):\(id)" }
+    var key: String { "\(source.id):\(id)" }
 }
 
 /// The model and effort a chat uses. Each chat keeps its own.

@@ -1,18 +1,18 @@
 import Foundation
 
-/// Claude through the Anthropic API, with the API key from the Keychain. Replies stream.
+/// Claude through an Anthropic account: the Messages API at the account's address, with its
+/// key from the Keychain. Replies stream.
 @MainActor
 final class AnthropicAPIProvider: AIProvider {
-    static let apiKeyName = "anthropic-api-key"
-    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
-
+    private let account: Account
     private let model: String
     private let effort: Effort?
     private let instructions: String?
     private let secrets: any SecretStore
     private let session: URLSession
 
-    init(model: String, effort: Effort? = nil, instructions: String? = nil, secrets: any SecretStore, session: URLSession = .shared) {
+    init(account: Account, model: String, effort: Effort? = nil, instructions: String? = nil, secrets: any SecretStore, session: URLSession = .shared) {
+        self.account = account
         self.model = model
         self.effort = effort
         self.instructions = instructions
@@ -21,10 +21,8 @@ final class AnthropicAPIProvider: AIProvider {
     }
 
     func generate(messages: [ChatMessage], onUpdate: @MainActor (String) -> Void) async throws {
-        guard let key = secrets.secret(Self.apiKeyName), !key.isEmpty else {
-            throw ChatGenerationError.failed("Add your Anthropic API key in Settings (Command+,) to use this model.")
-        }
-        let (bytes, response) = try await session.bytes(for: request(messages: messages, key: key))
+        guard let key = secrets.secret(account.secretName), !key.isEmpty else { throw APIRequest.missingKey(account) }
+        let (bytes, response) = try await APIRequest.send(request(messages: messages, key: key), with: session, account: account)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             var body = ""
@@ -52,10 +50,10 @@ final class AnthropicAPIProvider: AIProvider {
     }
 
     private func request(messages: [ChatMessage], key: String) throws -> URLRequest {
-        var request = URLRequest(url: Self.endpoint)
+        var request = URLRequest(url: account.url.appending(path: "v1/messages"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        account.authorize(&request, key: key)
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         var body: [String: Any] = [
             "model": model,
