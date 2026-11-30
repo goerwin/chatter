@@ -34,13 +34,14 @@ struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
 }
 
 enum ChatGenerationError: LocalizedError {
-    case contextLimit, emptyResponse, runnerFailed, failed(String)
+    case contextLimit, emptyResponse, runnerFailed, refused, failed(String)
 
     var errorDescription: String? {
         switch self {
         case .contextLimit: "This chat has reached the model's context limit. Start a new chat to continue."
         case .emptyResponse: "The model returned an empty reply. Try again."
         case .runnerFailed: "Gemma couldn't finish this reply. Retry or choose another model."
+        case .refused: "Claude declined to answer this. Try rephrasing it, or choose another model."
         case .failed(let message): message
         }
     }

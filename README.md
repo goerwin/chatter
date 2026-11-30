@@ -4,7 +4,7 @@
   <img src="Resources/Generated/readme-icon.png" width="128" alt="Chatter icon">
 </p>
 
-A native macOS chat app for local AI models. Choose Gemma 4 E4B or Apple Intelligence.
+A native macOS chat app. Chat with Gemma 4 E4B or Apple Intelligence on your Mac, or with Claude through your Claude Code login or an Anthropic API key.
 
 Requires macOS 26 or later. Gemma uses llama.cpp; Apple Intelligence requires a supported Mac with Apple Intelligence enabled and ready.
 
@@ -14,12 +14,12 @@ Requires macOS 26 or later. Gemma uses llama.cpp; Apple Intelligence requires a 
 - **Chats:** start one with **New Chat** or just type. Chats are saved locally, newest first. Right-click a chat or press Delete to remove it.
 - **Composer:** Return sends, Shift+Return adds a new line. While a reply is being written, Return queues your message and **Send Now** sends it right away. Stop interrupts a reply, then sends anything queued. Retry replaces a stopped or failed reply.
 - **Markdown:** replies format headings, lists, links, quotes, tables, and code. Copy keeps the original Markdown.
-- **Models:** pick the model in the composer. It applies to the next reply.
+- **Models:** pick the model in the composer, grouped by where it runs. It applies to the next reply.
 - **Updates:** use **Chatter > Check for Updates...**.
 
 ## Settings
 
-Command+, opens `~/.config/chatter/config.json`. Add only what you want to change; saving applies it.
+Command+, opens Settings, where you add your Anthropic API key (kept in the Keychain). Everything else lives in `~/.config/chatter/config.json`: use **Open Settings File** there, add only what you want to change, and save to apply it.
 
 ```json
 {
@@ -73,7 +73,11 @@ brew install llama.cpp
 
 The first Gemma request downloads Google's official 4-bit E4B model (about 5.2 GB) to the Hugging Face cache. Later requests use the cached model offline. Chatter runs `llama-completion` for each request and releases it afterward; no background server stays running. Only the final answer appears in the result.
 
-Switch models from the toolbar picker. The choice applies to the next reply, including follow-ups in existing chats.
+Switch models from the picker in the composer. The choice applies to the next reply, including follow-ups in existing chats.
+
+**Claude Code (your login):** uses the Claude Code you have installed and the account you're signed in to there (run `claude` in Terminal, then `/login`). Chatter runs it without tools, plugins or saved sessions, and sends the whole chat with each message.
+
+**Anthropic API (API key):** add a key from platform.claude.com in Settings. Replies stream from the Messages API. If a safety check declines a reply on Opus or Sonnet, the API answers with a fallback model instead.
 
 ## Install
 
