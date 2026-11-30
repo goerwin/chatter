@@ -29,3 +29,15 @@ extension Config {
         shortcut(for: command)?.keyboardShortcut
     }
 }
+
+extension View {
+    /// The accent from the settings, softened with accessible contrast (`AccentColors`):
+    /// the tint, the AppKit text views' accent, and the fill behind white text.
+    func accentStyle(_ config: Config) -> some View {
+        let base = config.accentColor?.nsColor ?? .controlAccentColor
+        let soft = AccentColors.soft(base)
+        return tint(Color(nsColor: soft))
+            .environment(\.accent, soft)
+            .environment(\.accentFill, Color(nsColor: AccentColors.fill(base)))
+    }
+}

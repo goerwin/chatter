@@ -34,6 +34,8 @@ extension EnvironmentValues {
     /// The accent for AppKit text views (their cursor and selected text), which don't
     /// follow SwiftUI's tint. Nil: the system accent.
     @Entry var accent: NSColor? = nil
+    /// Behind white text on accented buttons, dark enough for the text to stay readable.
+    @Entry var accentFill = Color(nsColor: AccentColors.fill(.controlAccentColor))
 
     /// Where copy buttons write. Tests use their own so they never touch the real clipboard.
     @Entry var pasteboard: NSPasteboard = .general

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Chatter's button: a word in a small rounded rectangle, with an optional key hint.
-/// `prominent` fills it with the accent; `stop` with the text color.
+/// `prominent` fills it with the accent (darkened enough for white text); `stop` with the text color.
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case prominent, stop }
 
@@ -9,6 +9,7 @@ struct PillButtonStyle: ButtonStyle {
     /// A key that also runs the button, like "↩".
     var keyHint: String?
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accentFill) private var accentFill
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 5) {
@@ -28,7 +29,7 @@ struct PillButtonStyle: ButtonStyle {
 
     private var background: AnyShapeStyle {
         guard isEnabled else { return AnyShapeStyle(Palette.disabledFill) }
-        return kind == .stop ? AnyShapeStyle(Palette.stopFill) : AnyShapeStyle(.tint)
+        return kind == .stop ? AnyShapeStyle(Palette.stopFill) : AnyShapeStyle(accentFill)
     }
 
     private var foreground: Color {
