@@ -15,10 +15,20 @@ struct ChatsView: View {
                 ConversationView(model: model, settings: modelSettings)
             case .inset:
                 ConversationView(model: model, settings: modelSettings)
+                    // Messages fade out at the card's top edge instead of being cut off.
+                    .overlay(alignment: .top) {
+                        LinearGradient(colors: [Palette.conversation, Palette.conversation.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 28)
+                            .allowsHitTesting(false)
+                    }
                     .clipShape(.rect(cornerRadius: 14))
                     .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.border) }
-                    .padding([.trailing, .bottom], 8)
+                    // A margin on every side, so the card's border never meets the sidebar's
+                    // or the title bar's.
+                    .padding([.horizontal, .bottom], 10)
+                    .padding(.top, 2)
                     .background(.windowBackground.secondary)
+                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             }
         }
         .navigationTitle(model.selectedChat?.title ?? "New Chat")

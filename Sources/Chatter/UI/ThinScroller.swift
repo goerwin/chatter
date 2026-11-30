@@ -1,12 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// A thin, flat scroller: a rounded thumb over the content with no track, darker on hover.
+/// A thin, flat scroller: a nearly square thumb over the content on a transparent track,
+/// darker on hover.
 /// It's always an overlay scroller, so it fades when idle and never takes space from the content.
 @MainActor
 final class ThinScroller: NSScroller {
     static let width: CGFloat = 10
-    private static let thumbWidth: CGFloat = 6
+    private static let thumbWidth: CGFloat = 7
+    private static let thumbRadius: CGFloat = 1.5
     private var isHovered = false { didSet { if isHovered != oldValue { needsDisplay = true } } }
 
     override init(frame: NSRect) {
@@ -53,7 +55,7 @@ final class ThinScroller: NSScroller {
             ? NSRect(x: bounds.midX - Self.thumbWidth / 2, y: knob.minY + 2, width: Self.thumbWidth, height: max(0, knob.height - 4))
             : NSRect(x: knob.minX + 2, y: bounds.midY - Self.thumbWidth / 2, width: max(0, knob.width - 4), height: Self.thumbWidth)
         NSColor.labelColor.withAlphaComponent(isHovered ? 0.35 : 0.2).setFill()
-        NSBezierPath(roundedRect: thumb, xRadius: Self.thumbWidth / 2, yRadius: Self.thumbWidth / 2).fill()
+        NSBezierPath(roundedRect: thumb, xRadius: Self.thumbRadius, yRadius: Self.thumbRadius).fill()
     }
 
     override func updateTrackingAreas() {

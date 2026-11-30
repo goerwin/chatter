@@ -13,7 +13,9 @@ Requires macOS 26 or later. Gemma uses llama.cpp; Apple Intelligence requires a 
 - **One window:** your chats on the left and the conversation in the middle, with a dock icon like any other app.
 - **Chats:** start one with **New Chat** or just type. Chats are saved locally, newest first. Right-click a chat or press Delete to remove it.
 - **Composer:** Return sends, Shift+Return adds a new line. While a reply is being written, Return queues your message and **Send Now** sends it right away. Stop interrupts a reply, then sends anything queued. Retry replaces a stopped or failed reply.
-- **Markdown:** replies format headings, lists, links, quotes, tables, and code. Copy keeps the original Markdown.
+- **Markdown:** replies format headings, lists, links, quotes, tables, and code.
+- **Copy:** hover a message for Copy (readable text) and, on replies, Copy Markdown.
+- **Keyboard:** Tab and Shift+Tab move between the message box, the model picker, the messages and the chat list. On the messages, Up and Down pick one, C copies it and Shift+C copies its Markdown.
 - **Models:** pick the model in the composer, grouped by where it runs. It applies to the next reply.
 - **Updates:** use **Chatter > Check for Updates...**.
 
@@ -48,7 +50,6 @@ Change these in Settings > Shortcuts, or with the `shortcuts` setting by the com
 | Chat: Previous Chat | `alt+h` | Selects the chat above in the sidebar. |
 | Chat: Next Chat | `alt+l` | Selects the chat below in the sidebar. |
 | Chat: Send Now | `cmd+enter` | Stops the reply being written and sends your message right away. |
-| View: Move Focus | `alt+tab` | Moves the keyboard to the next area, like Tab: the message box, the model picker, the messages and the chat list. On a message, Up and Down move, C copies it and Shift+C copies its Markdown. |
 <!-- shortcuts:end -->
 
 ## Build and run

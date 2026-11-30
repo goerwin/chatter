@@ -48,11 +48,6 @@ struct ChatterApp: App {
             CommandGroup(replacing: .newItem) {
                 NewChatButton(model: chats, shortcut: settings.config.keyboardShortcut(for: .newChat))
             }
-            CommandGroup(before: .sidebar) {
-                Button(Command.moveFocus.name) { FocusCycle.next(in: NSApp.keyWindow) }
-                    .keyboardShortcut(settings.config.keyboardShortcut(for: .moveFocus))
-                Divider()
-            }
             CommandMenu("Chat") {
                 Button(Command.previousChat.name) { chats.selectChat(offset: -1) }
                     .keyboardShortcut(settings.config.keyboardShortcut(for: .previousChat))

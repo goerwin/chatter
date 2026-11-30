@@ -17,8 +17,6 @@ enum FocusCycle {
         }!
     }
 
-    static func next(in window: NSWindow?) { move(by: 1, in: window) }
-
     private static func move(by offset: Int, in window: NSWindow?) {
         guard let window else { return }
         let targets = targets(in: window)
