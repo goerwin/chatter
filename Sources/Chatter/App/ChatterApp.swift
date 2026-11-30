@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 @main
@@ -26,9 +27,13 @@ struct ChatterApp: App {
         _ = FocusCycle.installTabKeys()
         let modelSettings = ModelSettings()
         _modelSettings = State(initialValue: modelSettings)
-        _chats = State(initialValue: ChatsModel(
+        let chats = ChatsModel(
             storage: FileChatStorage.default, provider: SelectedModelProvider(settings: modelSettings, secrets: secrets)
-        ))
+        )
+        _chats = State(initialValue: chats)
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { chats.persist() }
+        }
     }
 
     var body: some Scene {

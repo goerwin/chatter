@@ -238,4 +238,29 @@ final class ChatsModelTests: XCTestCase {
         model.selectChat(offset: -1)
         XCTAssertEqual(model.selectedChatID, ids[2])
     }
+
+    func testEachChatKeepsItsOwnDraftAcrossSwitchesAndRestarts() throws {
+        var first = Chat(), second = Chat()
+        first.messages = [ChatMessage(role: .user, content: "First")]
+        second.messages = [ChatMessage(role: .user, content: "Second")]
+        let storage = InMemoryChatStorage([first, second])
+        let model = ChatsModel(storage: storage, provider: ScriptedProvider())
+
+        model.selectedChatID = first.id
+        model.draft = "Half-written reply to first"
+        model.selectedChatID = second.id
+        XCTAssertEqual(model.draft, "")
+        model.draft = "Something for second"
+        model.newChat()
+        XCTAssertEqual(model.draft, "")
+        model.draft = "A brand new question"
+        model.selectedChatID = first.id
+        XCTAssertEqual(model.draft, "Half-written reply to first")
+        model.newChat()
+        XCTAssertEqual(model.draft, "A brand new question")
+
+        let reopened = ChatsModel(storage: InMemoryChatStorage(storage.chats), provider: ScriptedProvider())
+        reopened.selectedChatID = second.id
+        XCTAssertEqual(reopened.draft, "Something for second")
+    }
 }

@@ -7,8 +7,20 @@ final class ChatsModel {
     /// Most recently updated first.
     private(set) var chats: [Chat] = []
     /// `nil` shows an empty new chat that is created on its first message.
-    var selectedChatID: Chat.ID?
-    var draft = ""
+    var selectedChatID: Chat.ID? {
+        didSet { if selectedChatID != oldValue { save() } }
+    }
+
+    /// The message box's text for the selected chat. Each chat keeps its own; they live
+    /// apart from `chats` so typing doesn't redraw the chat list.
+    var draft: String {
+        get { selectedChatID.flatMap { drafts[$0] } ?? (selectedChat == nil ? newChatDraft : "") }
+        set {
+            if let selectedChatID, selectedChat != nil { drafts[selectedChatID] = newValue } else { newChatDraft = newValue }
+        }
+    }
+    private var drafts: [Chat.ID: String] = [:]
+    private var newChatDraft = ""
     private(set) var generatingChatID: Chat.ID?
     private(set) var storageError: String?
 
@@ -38,6 +50,7 @@ final class ChatsModel {
                     return chat
                 }
                 .sorted { $0.updatedAt > $1.updatedAt }
+            drafts = Dictionary(uniqueKeysWithValues: chats.filter { !$0.draft.isEmpty }.map { ($0.id, $0.draft) })
         } catch {
             canSave = false
             storageError = "Chats couldn't be loaded. New messages won't be saved. \(error.localizedDescription)"
@@ -131,6 +144,7 @@ final class ChatsModel {
         let wasGenerating = generatingChatID == id
         if wasGenerating { stopGeneration() }
         chats.removeAll { $0.id == id }
+        drafts[id] = nil
         if selectedChatID == id { selectedChatID = nil }
         save()
         if wasGenerating { sendNextQueued() }
@@ -226,10 +240,17 @@ final class ChatsModel {
         chats.insert(chat, at: 0)
     }
 
+    /// Saves everything, drafts included. Call it before the app quits.
+    func persist() { save() }
+
     private func save() {
         guard canSave else { return }
         do {
-            try storage.save(chats)
+            try storage.save(chats.map { chat in
+                var chat = chat
+                chat.draft = drafts[chat.id] ?? ""
+                return chat
+            })
             storageError = nil
         } catch {
             storageError = "Chats couldn't be saved. \(error.localizedDescription)"
