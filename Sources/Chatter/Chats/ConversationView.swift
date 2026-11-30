@@ -54,7 +54,7 @@ private struct MessageList: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(messages) { message in
                     MessageView(
                         message: message,

@@ -12,31 +12,32 @@ struct MessageView: View {
     @Environment(\.pasteboard) private var pasteboard
 
     var body: some View {
-        content
-            .overlay {
-                if isKeyboardFocused {
-                    // Tall enough at the top to hold the copy buttons inside.
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2)
-                        .padding(.horizontal, -8).padding(.bottom, -8).padding(.top, -32)
-                }
+        VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
+            content
+            actions
+        }
+        .frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
+        // The whole message, its action row included, keeps the row shown while you reach it.
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .overlay {
+            if isKeyboardFocused {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2).padding(-8)
             }
-            .onHover { isHovered = $0 }
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         switch message.role {
         case .user:
-            VStack(alignment: .trailing, spacing: 6) {
-                userBubble.overlay(alignment: .topTrailing) { copyButtons }
-                // A message left without a reply, for example after quitting mid-reply.
-                if let onRetry {
-                    Button("Get reply", systemImage: "arrow.clockwise", action: onRetry)
-                        .buttonStyle(.borderless)
-                        .font(.callout)
-                }
+            userBubble
+            // A message left without a reply, for example after quitting mid-reply.
+            if let onRetry {
+                Button("Get reply", systemImage: "arrow.clockwise", action: onRetry)
+                    .buttonStyle(.borderless)
+                    .font(.callout)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         case .assistant:
             VStack(alignment: .leading, spacing: 10) {
                 if !message.content.isEmpty {
@@ -44,8 +45,6 @@ struct MessageView: View {
                 }
                 status
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topTrailing) { copyButtons }
         }
     }
 
@@ -60,25 +59,25 @@ struct MessageView: View {
             .padding(.leading, 80)
     }
 
-    /// Icon pills at the message's corner, on hover or keyboard focus. Replies can also be
-    /// copied as Markdown; your messages are copied as written.
-    @ViewBuilder
-    private var copyButtons: some View {
-        if (isHovered || isKeyboardFocused), !message.content.isEmpty, message.status != .generating {
-            HStack(spacing: 4) {
-                CopyButton(title: "Copy", systemImage: "doc.on.doc", key: "C") {
-                    MessageCopy.copy(message, asMarkdown: false, to: pasteboard)
-                }
-                if message.role == .assistant {
-                    CopyButton(title: "Copy Markdown", systemImage: "number", key: "⇧C") {
-                        MessageCopy.copy(message, asMarkdown: true, to: pasteboard)
-                    }
+    /// Icons under the message, shown on hover or keyboard focus. Their space is always
+    /// kept, so nothing moves when they appear. Replies can also be copied as Markdown.
+    private var actions: some View {
+        let isVisible = (isHovered || isKeyboardFocused) && !message.content.isEmpty && message.status != .generating
+        return HStack(spacing: 2) {
+            ActionButton(title: "Copy", systemImage: "doc.on.doc", key: "C") {
+                MessageCopy.copy(message, asMarkdown: false, to: pasteboard)
+            }
+            if message.role == .assistant {
+                ActionButton(title: "Copy Markdown", systemImage: "number", key: "⇧C") {
+                    MessageCopy.copy(message, asMarkdown: true, to: pasteboard)
                 }
             }
-            // In the gap above the message, so they never cover its text.
-            .offset(y: -28)
-            .transition(.opacity)
         }
+        .frame(height: ActionButton.size)
+        .opacity(isVisible ? 1 : 0)
+        .allowsHitTesting(isVisible)
+        .accessibilityHidden(!isVisible)
+        .animation(.easeOut(duration: 0.12), value: isVisible)
     }
 
     @ViewBuilder
@@ -108,41 +107,37 @@ struct MessageView: View {
     }
 }
 
-/// An icon in a small pill that shows its title while hovered, then "Copied" after a click.
-private struct CopyButton: View {
+/// A fixed-size icon button. Its name is a tooltip, so it never changes size under the
+/// pointer; after a click the icon becomes a checkmark for a moment.
+private struct ActionButton: View {
+    static let size: CGFloat = 26
+
     let title: String
     let systemImage: String
     let key: String
     let action: () -> Void
     @State private var isHovered = false
-    @State private var copied = false
+    @State private var done = false
 
     var body: some View {
         Button {
             action()
-            copied = true
+            done = true
             Task {
                 try? await Task.sleep(for: .seconds(1.2))
-                copied = false
+                done = false
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: copied ? "checkmark" : systemImage)
-                    .frame(width: 12)
-                if isHovered || copied {
-                    Text(copied ? "Copied" : title).fixedSize()
-                }
-            }
-            .font(.system(size: 11.5, weight: .semibold))
-            .padding(.horizontal, 7)
-            .frame(height: 22)
-            .background(Palette.conversation, in: .rect(cornerRadius: 7))
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.border) }
-            .contentShape(.rect(cornerRadius: 7))
+            Image(systemName: done ? "checkmark" : systemImage)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(done ? AnyShapeStyle(.tint) : AnyShapeStyle(isHovered ? .primary : .secondary))
+                .frame(width: Self.size, height: Self.size)
+                .background(isHovered ? Palette.surface : .clear, in: .rect(cornerRadius: 7))
+                .contentShape(.rect(cornerRadius: 7))
         }
         .buttonStyle(.plain)
-        .onHover { hovering in withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering } }
-        .help("\(title) (\(key))")
+        .onHover { isHovered = $0 }
+        .help(done ? "Copied" : "\(title) (\(key))")
         .accessibilityLabel(title)
     }
 }

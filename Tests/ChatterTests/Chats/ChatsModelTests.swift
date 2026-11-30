@@ -76,13 +76,13 @@ final class ChatsModelTests: XCTestCase {
 
     func testFailedReplyShowsTheErrorAndCanBeRetried() async {
         let provider = ScriptedProvider()
-        provider.failure = ChatGenerationError.runnerFailed
+        provider.failure = ChatGenerationError.failed("The model couldn't answer.")
         let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
         model.draft = "Hi"
         model.send()
         await waitUntil { !model.isGenerating }
         XCTAssertEqual(model.selectedChat?.messages.last?.status, .failed)
-        XCTAssertEqual(model.selectedChat?.messages.last?.error, ChatGenerationError.runnerFailed.localizedDescription)
+        XCTAssertEqual(model.selectedChat?.messages.last?.error, "The model couldn't answer.")
         XCTAssertTrue(model.canRetry)
 
         provider.failure = nil

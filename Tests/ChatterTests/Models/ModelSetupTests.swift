@@ -19,12 +19,12 @@ final class ModelSetupTests: XCTestCase {
         let config = try Config.parse(Data(#"""
         { "models": [
             { "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" },
-            { "source": "localServer", "id": "gemma4:e4b" }
+            { "source": "localServer", "id": "qwen3:8b" }
         ] }
         """#.utf8))
-        XCTAssertEqual(config.models.map(\.key), ["claudeCode:opus", "localServer:gemma4:e4b"])
+        XCTAssertEqual(config.models.map(\.key), ["claudeCode:opus", "localServer:qwen3:8b"])
         XCTAssertEqual(config.models[0].effort, .high)
-        XCTAssertEqual(config.models[1].name, "gemma4:e4b")
+        XCTAssertEqual(config.models[1].name, "qwen3:8b")
 
         for (json, expected) in [
             (#"{ "models": [{ "source": "openai", "id": "x" }] }"#, "must be one of"),
@@ -81,11 +81,11 @@ final class ModelSetupTests: XCTestCase {
             "[DONE]",
         ].map { "data: \($0)\n\n" }.joined()
         var updates: [String] = []
-        try await LocalServerProvider(baseURL: URL(string: "http://localhost:11434")!, model: "gemma4:e4b", session: session)
+        try await LocalServerProvider(baseURL: URL(string: "http://localhost:11434")!, model: "qwen3:8b", session: session)
             .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { updates.append($0) }
         XCTAssertEqual(updates, ["Hel", "Hello"])
         XCTAssertEqual(StubURLProtocol.lastRequest?.url?.absoluteString, "http://localhost:11434/v1/chat/completions")
-        XCTAssertEqual(StubURLProtocol.lastBody?["model"] as? String, "gemma4:e4b")
+        XCTAssertEqual(StubURLProtocol.lastBody?["model"] as? String, "qwen3:8b")
     }
 
     func testModelListsComeFromTheSource() async throws {
@@ -94,9 +94,9 @@ final class ModelSetupTests: XCTestCase {
         XCTAssertEqual(anthropic, [.init(id: "claude-opus-5-5", name: "Claude Opus 5.5"), .init(id: "claude-haiku-5-5", name: "Claude Haiku 5.5")])
         XCTAssertEqual(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "x-api-key"), "sk-ant-test")
 
-        StubURLProtocol.body = #"{"data":[{"id":"qwen3:8b"},{"id":"gemma4:e4b"}]}"#
+        StubURLProtocol.body = #"{"data":[{"id":"qwen3:8b"},{"id":"llama3.2:3b"}]}"#
         let local = try await ModelCatalog.localModels(baseURL: URL(string: "http://localhost:1234")!, session: session)
-        XCTAssertEqual(local.map(\.id), ["gemma4:e4b", "qwen3:8b"])
+        XCTAssertEqual(local.map(\.id), ["llama3.2:3b", "qwen3:8b"])
     }
 
     func testWithoutModelsThePickerOffersToAddOne() async throws {
