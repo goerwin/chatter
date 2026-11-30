@@ -2,6 +2,8 @@ import AppKit
 
 enum ResponseMarkdown {
     static let codeChipMargin: CGFloat = 4
+    /// Space between a code block's box and its text.
+    static let codeBlockPadding: CGFloat = 12
 
     static func render(_ source: String, style: ReadingTextStyle) -> NSAttributedString {
         let base: [NSAttributedString.Key: Any] = [
@@ -35,7 +37,11 @@ enum ResponseMarkdown {
                 case .codeBlock:
                     isCode = true
                     font = .monospacedSystemFont(ofSize: style.fontSize - 1, weight: .regular)
-                    attributes[.backgroundColor] = NSColor.quaternaryLabelColor
+                    attributes[.codeBlock] = component.identity
+                    paragraph.headIndent += codeBlockPadding
+                    paragraph.firstLineHeadIndent += codeBlockPadding
+                    // Room on the right for the copy button.
+                    paragraph.tailIndent = -(codeBlockPadding + 28)
                 case .blockQuote:
                     paragraph.headIndent += 12
                     paragraph.firstLineHeadIndent += 12
@@ -125,6 +131,7 @@ enum ResponseMarkdown {
             }
             previous = intent
         }
+        padCodeBlocks(result)
         // Keep plain-text replies' final line breaks when Markdown consumes them.
         let trailing = source.reversed().prefix { $0 == "\n" }.count
         let renderedTrailing = result.string.reversed().prefix { $0 == "\n" }.count
@@ -132,5 +139,21 @@ enum ResponseMarkdown {
             result.append(NSAttributedString(string: String(repeating: "\n", count: trailing - renderedTrailing), attributes: base))
         }
         return result
+    }
+
+    /// Space above a code block's first line and below its last, inside its box.
+    private static func padCodeBlocks(_ text: NSMutableAttributedString) {
+        let string = text.string as NSString
+        text.enumerateAttribute(.codeBlock, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard value != nil, range.length > 0 else { return }
+            let first = string.paragraphRange(for: NSRange(location: range.location, length: 0))
+            let last = string.paragraphRange(for: NSRange(location: NSMaxRange(range) - 1, length: 0))
+            for (paragraphRange, isFirst) in [(first, true), (last, false)] {
+                guard let style = (text.attribute(.paragraphStyle, at: paragraphRange.location, effectiveRange: nil) as? NSParagraphStyle)?
+                    .mutableCopy() as? NSMutableParagraphStyle else { continue }
+                if isFirst { style.paragraphSpacingBefore = codeBlockPadding - 2 } else { style.paragraphSpacing = codeBlockPadding - 2 }
+                text.addAttribute(.paragraphStyle, value: style, range: paragraphRange)
+            }
+        }
     }
 }

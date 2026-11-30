@@ -13,6 +13,7 @@ struct MarkdownText: NSViewRepresentable {
     }
 
     func updateNSView(_ view: SelectableTextView, context: Context) {
+        view.pasteboard = context.environment.pasteboard
         if view.update(source, rendersMarkdown: true) { view.invalidateIntrinsicContentSize() }
     }
 
@@ -20,4 +21,9 @@ struct MarkdownText: NSViewRepresentable {
         guard let width = proposal.width, width > 0 else { return nil }
         return CGSize(width: width, height: nsView.measuredSize(width: width).height)
     }
+}
+
+extension EnvironmentValues {
+    /// Where copy buttons write. Tests use their own so they never touch the real clipboard.
+    @Entry var pasteboard: NSPasteboard = .general
 }

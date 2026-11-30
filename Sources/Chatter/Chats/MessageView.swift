@@ -64,11 +64,11 @@ struct MessageView: View {
     private var actions: some View {
         let isVisible = (isHovered || isKeyboardFocused) && !message.content.isEmpty && message.status != .generating
         return HStack(spacing: 2) {
-            ActionButton(title: "Copy", systemImage: "doc.on.doc", key: "C") {
+            ActionButton(title: "Copy", systemImage: "doc.on.doc") {
                 MessageCopy.copy(message, asMarkdown: false, to: pasteboard)
             }
             if message.role == .assistant {
-                ActionButton(title: "Copy Markdown", systemImage: "number", key: "⇧C") {
+                ActionButton(title: "Copy Markdown", systemImage: "number") {
                     MessageCopy.copy(message, asMarkdown: true, to: pasteboard)
                 }
             }
@@ -114,7 +114,6 @@ private struct ActionButton: View {
 
     let title: String
     let systemImage: String
-    let key: String
     let action: () -> Void
     @State private var isHovered = false
     @State private var done = false
@@ -137,7 +136,7 @@ private struct ActionButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(done ? "Copied" : "\(title) (\(key))")
+        .help(done ? "Copied" : title)
         .accessibilityLabel(title)
     }
 }
@@ -155,9 +154,4 @@ enum MessageCopy {
         pasteboard.clearContents()
         pasteboard.setString(text(for: message, asMarkdown: asMarkdown), forType: .string)
     }
-}
-
-extension EnvironmentValues {
-    /// Where Copy writes. Tests use their own so they never touch the real clipboard.
-    @Entry var pasteboard: NSPasteboard = .general
 }

@@ -100,4 +100,25 @@ final class ResponseMarkdownTests: XCTestCase {
         XCTAssertNotNil(text.textStorage?.attribute(.inlineCode, at: code, effectiveRange: nil))
         XCTAssertNil(text.textStorage?.attribute(.backgroundColor, at: code, effectiveRange: nil))
     }
+
+    func testEachCodeBlockHasACopyButtonForJustItsCode() async throws {
+        var chat = Chat()
+        chat.messages = [
+            ChatMessage(role: .user, content: "Show me"),
+            ChatMessage(role: .assistant, content: "Run this:\n\n```sh\nmake test\nmake build\n```\n\nThen this:\n\n```\necho done\n```"),
+        ]
+        let model = ChatsModel(storage: InMemoryChatStorage([chat]), provider: ScriptedProvider())
+        model.selectedChatID = chat.id
+        let pasteboard = NSPasteboard(name: .init("chatter-tests-\(UUID())"))
+        let window = await makeWindow(model: model, pasteboard: pasteboard)
+        defer { window.close() }
+
+        let buttons = descendants(of: CodeCopyButton.self, in: window.contentView!)
+        XCTAssertEqual(buttons.count, 2)
+        XCTAssertLessThan(buttons[0].frame.minY, buttons[1].frame.minY)
+        buttons[0].performClick(nil)
+        XCTAssertEqual(pasteboard.string(forType: .string), "make test\nmake build")
+        buttons[1].performClick(nil)
+        XCTAssertEqual(pasteboard.string(forType: .string), "echo done")
+    }
 }

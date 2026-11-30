@@ -1,6 +1,9 @@
 import AppKit
 
 final class SelectableTextView: NSTextView {
+    /// Where the code blocks' copy buttons write.
+    var pasteboard: NSPasteboard = .general
+    private var codeButtons: [CodeCopyButton] = []
     private let readingStyle: ReadingTextStyle
     private var sourceText: String?
     private var rendersMarkdown = false
@@ -59,7 +62,32 @@ final class SelectableTextView: NSTextView {
         } else {
             storage.setAttributedString(NSAttributedString(string: text, attributes: attributes))
         }
+        needsLayout = true
         return true
+    }
+
+    override func layout() {
+        super.layout()
+        placeCodeButtons()
+    }
+
+    /// One copy button at the top right of each code block's box.
+    private func placeCodeButtons() {
+        guard let layout = layoutManager as? RoundedCodeLayoutManager, let container = textContainer, let storage = textStorage else { return }
+        layout.ensureLayout(for: container)
+        let blocks = layout.codeBlocks()
+        while codeButtons.count < blocks.count {
+            let button = CodeCopyButton()
+            addSubview(button)
+            codeButtons.append(button)
+        }
+        while codeButtons.count > blocks.count { codeButtons.removeLast().removeFromSuperview() }
+        for (button, block) in zip(codeButtons, blocks) {
+            let size = CodeCopyButton.size
+            button.frame = NSRect(x: block.rect.maxX - size - 6, y: block.rect.minY + 6, width: size, height: size)
+            button.code = (storage.string as NSString).substring(with: block.range).trimmingCharacters(in: .newlines)
+            button.pasteboard = pasteboard
+        }
     }
 
     func measuredSize(width: CGFloat) -> NSSize {
@@ -72,5 +100,48 @@ final class SelectableTextView: NSTextView {
             width: ceil(used.width) + textContainerInset.width * 2,
             height: ceil(max(used.maxY, layout.extraLineFragmentRect.maxY)) + textContainerInset.height * 2
         )
+    }
+}
+
+/// Copies one code block. A fixed-size icon; after a click it shows a checkmark for a moment.
+final class CodeCopyButton: NSButton {
+    static let size: CGFloat = 24
+    var code = ""
+    var pasteboard: NSPasteboard = .general
+
+    init() {
+        super.init(frame: .zero)
+        isBordered = false
+        bezelStyle = .accessoryBarAction
+        imagePosition = .imageOnly
+        showIcon("doc.on.doc")
+        contentTintColor = .secondaryLabelColor
+        toolTip = "Copy code"
+        setAccessibilityLabel("Copy code")
+        target = self
+        action = #selector(copyCode)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
+
+    @objc private func copyCode() {
+        pasteboard.clearContents()
+        pasteboard.setString(code, forType: .string)
+        showIcon("checkmark")
+        contentTintColor = .controlAccentColor
+        toolTip = "Copied"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.showIcon("doc.on.doc")
+            self?.contentTintColor = .secondaryLabelColor
+            self?.toolTip = "Copy code"
+        }
+    }
+
+    private func showIcon(_ name: String) {
+        image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
     }
 }

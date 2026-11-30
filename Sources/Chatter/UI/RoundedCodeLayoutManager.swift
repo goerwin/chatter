@@ -4,6 +4,8 @@ extension NSAttributedString.Key {
     /// Inline code. Drawn as a rounded chip around the text, instead of a background
     /// as tall as the whole line.
     static let inlineCode = NSAttributedString.Key("chatter.inlineCode")
+    /// A code block, by its Markdown identity. Drawn as one rounded box, with a copy button.
+    static let codeBlock = NSAttributedString.Key("chatter.codeBlock")
 }
 
 final class RoundedCodeLayoutManager: NSLayoutManager {
@@ -12,9 +14,33 @@ final class RoundedCodeLayoutManager: NSLayoutManager {
             ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.07)
     }
 
+    static let blockColor = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? .white.withAlphaComponent(0.06) : .black.withAlphaComponent(0.045)
+    }
+
+    /// The box of each code block, with the text it holds.
+    func codeBlocks() -> [(range: NSRange, rect: NSRect)] {
+        guard let storage = textStorage, let container = textContainers.first else { return [] }
+        var blocks: [(NSRange, NSRect)] = []
+        storage.enumerateAttribute(.codeBlock, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard value != nil, range.length > 0 else { return }
+            let glyphs = glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            guard glyphs.length > 0 else { return }
+            let first = lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+            let last = lineFragmentRect(forGlyphAt: NSMaxRange(glyphs) - 1, effectiveRange: nil)
+            blocks.append((range, NSRect(x: 0, y: first.minY + 2, width: container.size.width, height: last.maxY - first.minY - 2)))
+        }
+        return blocks
+    }
+
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage, let container = textContainers.first else { return }
+        for block in codeBlocks() {
+            Self.blockColor.setFill()
+            NSBezierPath(roundedRect: block.rect.offsetBy(dx: origin.x, dy: origin.y), xRadius: 8, yRadius: 8).fill()
+        }
         let characters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
         storage.enumerateAttribute(.inlineCode, in: characters) { value, range, _ in
             guard value != nil, let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont else { return }
