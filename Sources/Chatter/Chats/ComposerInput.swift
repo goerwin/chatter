@@ -14,6 +14,13 @@ struct ComposerInput: NSViewRepresentable {
     let onSubmit: () -> Void
 
     static let identifier = NSUserInterfaceItemIdentifier("composer")
+
+    /// Puts the cursor in the composer of `window`.
+    @MainActor
+    static func focus(in window: NSWindow?) {
+        guard let window, let view = window.contentView?.firstDescendant(where: { $0.identifier == identifier }) else { return }
+        window.makeFirstResponder(view)
+    }
     private static let style = ReadingTextStyle.body
     private static let inset = NSSize(width: 4, height: 6)
 
@@ -160,6 +167,9 @@ private final class InputTextView: NSTextView {
     func focusIfNeeded() {
         guard wantsFocus, let window else { return }
         wantsFocus = false
+        // While you move through the chat list, the focus stays there, like Mail's sidebar.
+        // Clicking a chat brings you here to type (see `ChatSidebar`).
+        if window.firstResponder is NSTableView { return }
         window.makeFirstResponder(self)
     }
 

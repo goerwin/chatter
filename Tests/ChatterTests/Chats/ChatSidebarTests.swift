@@ -33,4 +33,39 @@ final class ChatSidebarTests: XCTestCase {
         }
         XCTAssertEqual(model.chats.count, 1, "Cancel keeps the chat")
     }
+
+    func testTheChatListMovesLikeANativeSidebar() async throws {
+        let chats = (1...3).map { index -> Chat in
+            var chat = Chat()
+            chat.messages = [ChatMessage(role: .user, content: "Chat \(index)")]
+            chat.updatedAt = Date(timeIntervalSince1970: Double(10 - index))
+            return chat
+        }
+        let model = ChatsModel(storage: InMemoryChatStorage(chats), provider: ScriptedProvider())
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        let monitors = [FocusCycle.installTabKeys()]
+        defer { monitors.forEach(NSEvent.removeMonitor) }
+        let list = try XCTUnwrap(window.contentView?.firstDescendant { $0 is NSTableView })
+
+        // Shift+Tab from the composer lands on the list, which selects the first chat.
+        window.makeFirstResponder(try composer(in: window))
+        await pressKey("\u{19}", code: 48, modifiers: .shift, in: window)
+        await settle(window)
+        XCTAssertTrue(window.firstResponder === list)
+        XCTAssertEqual(model.selectedChat?.title, "Chat 1")
+
+        // Down moves through every chat, and the focus stays in the list.
+        for expected in ["Chat 2", "Chat 3"] {
+            await pressKey("\u{F701}", code: 125, in: window)
+            await settle(window)
+            XCTAssertEqual(model.selectedChat?.title, expected)
+            XCTAssertTrue(window.firstResponder === list, "Arrows keep the focus in the list")
+        }
+
+        // Return goes to the composer.
+        await pressKey("\r", code: 36, in: window)
+        await settle(window)
+        XCTAssertTrue(window.firstResponder === (try composer(in: window)))
+    }
 }

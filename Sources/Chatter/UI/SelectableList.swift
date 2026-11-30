@@ -26,8 +26,12 @@ extension View {
     /// gap between rows.
     /// `onFocusChange` tells when the list gains or loses keyboard focus. `onDelete` runs for
     /// Backspace, Forward Delete (fn+Backspace) or Command+Backspace while it has focus.
-    func selectableListStyle(rowSpacing: CGFloat = 4, onFocusChange: @escaping (Bool) -> Void = { _ in }, onDelete: ((NSWindow?) -> Void)? = nil) -> some View {
-        background(ListTableStyle(rowSpacing: rowSpacing, onFocusChange: onFocusChange, onDelete: onDelete))
+    /// `onReturn` runs for Return while it has focus.
+    func selectableListStyle(
+        rowSpacing: CGFloat = 4, onFocusChange: @escaping (Bool) -> Void = { _ in },
+        onDelete: ((NSWindow?) -> Void)? = nil, onReturn: ((NSWindow?) -> Void)? = nil
+    ) -> some View {
+        background(ListTableStyle(rowSpacing: rowSpacing, onFocusChange: onFocusChange, onDelete: onDelete, onReturn: onReturn))
     }
 }
 
@@ -36,6 +40,7 @@ private struct ListTableStyle: NSViewRepresentable {
     let rowSpacing: CGFloat
     let onFocusChange: (Bool) -> Void
     let onDelete: ((NSWindow?) -> Void)?
+    let onReturn: ((NSWindow?) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -44,6 +49,7 @@ private struct ListTableStyle: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         context.coordinator.onFocusChange = onFocusChange
         context.coordinator.onDelete = onDelete
+        context.coordinator.onReturn = onReturn
         DispatchQueue.main.async { [weak view] in
             // The nearest list around this view.
             guard let view, let table = sequence(first: view, next: \.superview).lazy
@@ -63,6 +69,7 @@ extension ListTableStyle {
     final class Coordinator: NSObject, @unchecked Sendable {
         var onFocusChange: (Bool) -> Void = { _ in }
         var onDelete: ((NSWindow?) -> Void)?
+        var onReturn: ((NSWindow?) -> Void)?
         private weak var table: NSTableView?
         private var observation: NSKeyValueObservation?
         private var keyMonitor: Any?
@@ -87,13 +94,20 @@ extension ListTableStyle {
             }
         }
 
-        /// 51 is Backspace and 117 Forward Delete; alone, with fn, or with Command.
+        /// 51 is Backspace and 117 Forward Delete, alone, with fn, or with Command; 36 and 76
+        /// are Return and Enter.
         @MainActor private func handleDelete(_ event: NSEvent) -> Bool {
-            guard let onDelete, let table, event.window === table.window, table.window?.firstResponder === table,
-                  [51, 117].contains(event.keyCode),
-                  event.modifierFlags.intersection([.command, .option, .control, .shift]).isSubset(of: .command) else { return false }
-            onDelete(table.window)
-            return true
+            guard let table, event.window === table.window, table.window?.firstResponder === table else { return false }
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            if let onDelete, [51, 117].contains(event.keyCode), modifiers.isSubset(of: .command) {
+                onDelete(table.window)
+                return true
+            }
+            if let onReturn, [36, 76].contains(event.keyCode), modifiers.isEmpty {
+                onReturn(table.window)
+                return true
+            }
+            return false
         }
 
         @MainActor private func update(_ responder: NSResponder?) {

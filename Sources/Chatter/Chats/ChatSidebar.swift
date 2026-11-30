@@ -28,6 +28,10 @@ struct ChatSidebar: View {
                     if hovering { hoveredID = chat.id } else if hoveredID == chat.id { hoveredID = nil }
                 }
                 .tag(chat.id)
+                // A click opens the chat ready to type; the keyboard keeps the focus in the list.
+                .simultaneousGesture(TapGesture().onEnded {
+                    DispatchQueue.main.async { ComposerInput.focus(in: NSApp.keyWindow) }
+                })
                 .contextMenu {
                     Button("Rename…", systemImage: "pencil") { renamingID = chat.id }
                     Divider()
@@ -37,8 +41,14 @@ struct ChatSidebar: View {
         }
         // Backspace, Forward Delete (fn+Backspace) and Command+Backspace ask to delete the
         // selected chat, while the list has keyboard focus.
-        .selectableListStyle(onFocusChange: { isFocused = $0 }, onDelete: { window in
+        .selectableListStyle(onFocusChange: { focused in
+            isFocused = focused
+            // Something is always selected while you move through the list.
+            if focused, model.selectedChat == nil { model.selectedChatID = model.chats.first?.id }
+        }, onDelete: { window in
             if let chat = model.selectedChat { confirmDelete(chat, in: window) }
+        }, onReturn: { window in
+            ComposerInput.focus(in: window)
         })
         .overlay {
             if model.chats.isEmpty {
