@@ -29,7 +29,7 @@ struct AnthropicStreamReader {
     /// A readable message for an API error type.
     static func message(for type: String?, detail: String?) -> String {
         switch type {
-        case "authentication_error": "Anthropic didn't accept the API key. Check it in Settings."
+        case "authentication_error": "Anthropic didn't accept the API key. Check it in Settings › Models."
         case "permission_error": "This API key can't use this model."
         case "rate_limit_error": "Anthropic's rate limit was reached. Wait a moment, then retry."
         case "overloaded_error": "Claude is busy right now. Retry in a moment."

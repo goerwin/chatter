@@ -13,8 +13,25 @@ struct ConversationView: View {
     var body: some View {
         Group {
             if let chat = model.selectedChat, chat.messages.contains(where: { $0.status != .queued }) {
-                MessageList(chat: chat, model: model)
+                MessageList(chat: chat, model: model, onOpenSettings: onManageModels)
                     .id(chat.id)
+            } else if models.isEmpty {
+                // Sending would only fail, so point to the one thing to do first.
+                VStack(spacing: 12) {
+                    Text("Add a model to start chatting")
+                        .font(.title)
+                        .fontWeight(.medium)
+                        .foregroundStyle(.secondary)
+                    Text("Use your Claude Code login, an API key, Apple Intelligence or a local server.")
+                        .foregroundStyle(.secondary)
+                    Button("Add a Model…", action: onManageModels)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .padding(.top, 4)
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Text("What can I help with?")
                     .font(.title)
@@ -43,6 +60,7 @@ struct ConversationView: View {
 private struct MessageList: View {
     let chat: Chat
     let model: ChatsModel
+    let onOpenSettings: () -> Void
     @State private var position = ScrollPosition(idType: ChatMessage.ID.self)
     @State private var followsReply = true
     /// The message the keyboard is on, while the list has keyboard focus.
@@ -79,7 +97,8 @@ private struct MessageList: View {
                         isKeyboardFocused: isFocused,
                         focusedAction: isFocused ? keyboardAction.flatMap { MessageAction.all(for: message)[safe: $0] } : nil,
                         activation: isFocused ? activation : nil,
-                        onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil
+                        onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil,
+                        onOpenSettings: onOpenSettings
                     )
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[message.id] = $0 }
                 }

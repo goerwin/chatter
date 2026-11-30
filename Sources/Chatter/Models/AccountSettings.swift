@@ -6,6 +6,7 @@ struct AccountSection: View {
     let settings: SettingsStore
     let secrets: any SecretStore
     @Binding var hasKey: Bool
+    let connection: Connection
     let onError: (String) -> Void
     /// The key or address changed, so the model list may too.
     let onChange: () -> Void
@@ -15,6 +16,12 @@ struct AccountSection: View {
     @FocusState private var focusedField: Field?
 
     private enum Field { case name, address }
+
+    /// Whether the account's address and key work, from listing its models.
+    enum Connection: Equatable {
+        case checking, needsKey, failed
+        case connected(models: Int)
+    }
 
     var body: some View {
         Section {
@@ -31,6 +38,13 @@ struct AccountSection: View {
                 if hasKey { Button("Remove", role: .destructive) { saveKey(nil) } }
                 Button("Save") { saveKey(apiKey) }
                     .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            LabeledContent("Connection") {
+                HStack {
+                    connectionStatus.fixedSize()
+                    Button("Test", action: onChange)
+                        .disabled(connection == .checking || connection == .needsKey)
+                }
             }
             if account.kind == .anthropic {
                 Picker("Send key as", selection: Binding(
@@ -52,6 +66,17 @@ struct AccountSection: View {
         .onChange(of: focusedField) { left, _ in
             if left == .name { saveName() }
             if left == .address { saveAddress() }
+        }
+    }
+
+    @ViewBuilder
+    private var connectionStatus: some View {
+        switch connection {
+        case .checking: Text("Checking…").foregroundStyle(.secondary)
+        case .needsKey: Text("Needs an API key").foregroundStyle(.secondary)
+        case .failed: Label("Failed", systemImage: "xmark.circle.fill").foregroundStyle(.red)
+        case .connected(let count):
+            Label("Connected · \(count) model\(count == 1 ? "" : "s")", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         }
     }
 

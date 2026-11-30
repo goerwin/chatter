@@ -12,6 +12,8 @@ struct MessageView: View {
     var activation: UUID?
     /// Set when the reply can be generated again.
     let onRetry: (() -> Void)?
+    /// Opens Settings › Models, for errors that are fixed there.
+    var onOpenSettings: (() -> Void)?
     @State private var isHovered = false
     @Environment(\.pasteboard) private var pasteboard
 
@@ -108,6 +110,9 @@ struct MessageView: View {
         }
     }
 
+    /// Errors that say where to fix them name this page.
+    static let settingsPage = "Settings › Models"
+
     @ViewBuilder
     private var status: some View {
         HStack(spacing: 12) {
@@ -123,6 +128,11 @@ struct MessageView: View {
                     .labelStyle(.titleAndIcon)
                     .foregroundStyle(.red)
                     .textSelection(.enabled)
+                if let onOpenSettings, message.error?.contains(Self.settingsPage) == true {
+                    Button("Open Settings", action: onOpenSettings)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
             }
             if let onRetry {
                 Button("Retry", systemImage: "arrow.clockwise", action: onRetry)

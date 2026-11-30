@@ -88,6 +88,7 @@ private struct SourceModelsView: View {
     @State private var isLoading = false
     @State private var message: String?
     @State private var hasKey = false
+    @State private var connection = AccountSection.Connection.checking
     @State private var customID = ""
 
     /// The source's models, then any you added by ID that it doesn't list.
@@ -101,7 +102,10 @@ private struct SourceModelsView: View {
         Form {
             switch source {
             case .account(let account):
-                AccountSection(account: account, settings: settings, secrets: secrets, hasKey: $hasKey, onError: { message = $0 }) {
+                AccountSection(
+                    account: account, settings: settings, secrets: secrets, hasKey: $hasKey, connection: connection,
+                    onError: { message = $0 }
+                ) {
                     Task { await load() }
                 }
             default:
@@ -188,13 +192,20 @@ private struct SourceModelsView: View {
         case .account(let account):
             let key = secrets.secret(account.secretName)
             hasKey = key != nil
-            guard key != nil || account.kind == .openaiCompatible else { catalog = []; return }
+            guard key != nil || account.kind == .openaiCompatible else {
+                catalog = []
+                connection = .needsKey
+                return
+            }
             isLoading = true
+            connection = .checking
             defer { isLoading = false }
             do {
                 catalog = try await ModelCatalog.models(for: account, key: key)
+                connection = .connected(models: catalog.count)
             } catch {
                 catalog = []
+                connection = .failed
                 message = error.localizedDescription
             }
         }
