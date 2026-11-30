@@ -22,7 +22,7 @@ Requires macOS 26 or later. Apple Intelligence requires a supported Mac with App
 
 ## Settings
 
-Command+, opens Settings: **General** (layout and accent color), **Models** (sources, API accounts, and the models in the picker) and **Shortcuts** (click a shortcut, then press the new keys). Everything except what's set per Mac (below) is saved in `~/.config/chatter/config.json`, which you can also edit with **Open Settings File**: add only what you want to change, and saving applies it.
+Command+, opens Settings: **General** (layout, accent color, instructions, and the default model for `Chatter send`), **Models** (sources, API accounts, and the models in the picker) and **Shortcuts** (click a shortcut, then press the new keys). Everything except what's set per Mac (below) is saved in `~/.config/chatter/config.json`, which you can also edit with **Open Settings File**: add only what you want to change, and saving applies it.
 
 ```json
 {

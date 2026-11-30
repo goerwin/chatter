@@ -4,9 +4,9 @@ import SwiftUI
 @main
 enum Main {
     static func main() {
-        // `make docs`: prints the README's generated sections.
         if CommandLine.arguments.dropFirst().first == "send" {
             SendCommand.run(Array(CommandLine.arguments.dropFirst(2)))
+        // `make docs`: prints the README's generated sections.
         } else if CommandLine.arguments.contains("--print-settings") {
             print(Config.settingsMarkdown, terminator: "")
         } else if CommandLine.arguments.contains("--print-shortcuts") {

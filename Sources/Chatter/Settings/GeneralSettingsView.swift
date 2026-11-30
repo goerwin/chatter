@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The General tab: layout and accent color, saved to the settings file.
+/// The General tab: layout, accent color, the command line's defaults and your instructions,
+/// saved to the settings file.
 struct GeneralSettingsView: View {
     let settings: SettingsStore
     @State private var message: String?
