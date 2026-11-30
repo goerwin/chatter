@@ -12,7 +12,11 @@ struct ModelsSettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             List(ModelSource.allCases, id: \.self, selection: $source) { item in
-                Label(item.title, systemImage: Self.icon(for: item))
+                Label {
+                    Text(item.title)
+                } icon: {
+                    Image(systemName: Self.icon(for: item)).foregroundStyle(.tint)
+                }
                     .selectableRow(isSelected: source == item, isHovered: hovered == item) { hovering in
                         if hovering { hovered = item } else if hovered == item { hovered = nil }
                     }
