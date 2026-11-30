@@ -1,22 +1,36 @@
 import SwiftUI
 
 @main
+enum Main {
+    static func main() {
+        // `make docs`: prints the README's generated sections.
+        if CommandLine.arguments.contains("--print-settings") {
+            print(Config.settingsMarkdown, terminator: "")
+        } else if CommandLine.arguments.contains("--print-shortcuts") {
+            print(Command.markdown, terminator: "")
+        } else {
+            ChatterApp.main()
+        }
+    }
+}
+
 struct ChatterApp: App {
-    @State private var settings: ModelSettings
+    @State private var modelSettings: ModelSettings
     @State private var chats: ChatsModel
+    @State private var settings = SettingsStore()
     @StateObject private var updateChecker = UpdateChecker()
 
     init() {
-        let settings = ModelSettings()
-        _settings = State(initialValue: settings)
+        let modelSettings = ModelSettings()
+        _modelSettings = State(initialValue: modelSettings)
         _chats = State(initialValue: ChatsModel(
-            storage: FileChatStorage.default, provider: SelectedModelProvider(settings: settings)
+            storage: FileChatStorage.default, provider: SelectedModelProvider(settings: modelSettings)
         ))
     }
 
     var body: some Scene {
         Window("Chatter", id: Self.windowID) {
-            ChatsView(model: chats, settings: settings)
+            ChatsView(model: chats, modelSettings: modelSettings, settings: settings)
         }
         .defaultSize(width: 1000, height: 700)
         .commands {
@@ -24,8 +38,22 @@ struct ChatterApp: App {
                 Button("Check for Updates...", action: updateChecker.checkForUpdates)
                     .disabled(!updateChecker.canCheckForUpdates)
             }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings...", action: settings.open)
+                    .keyboardShortcut(",")
+            }
             CommandGroup(replacing: .newItem) {
-                NewChatButton(model: chats)
+                NewChatButton(model: chats, shortcut: settings.config.keyboardShortcut(for: .newChat))
+            }
+            CommandMenu("Chat") {
+                Button(Command.previousChat.name) { chats.selectChat(offset: -1) }
+                    .keyboardShortcut(settings.config.keyboardShortcut(for: .previousChat))
+                Button(Command.nextChat.name) { chats.selectChat(offset: 1) }
+                    .keyboardShortcut(settings.config.keyboardShortcut(for: .nextChat))
+                Divider()
+                Button(Command.sendNow.name) { chats.send(interrupting: true) }
+                    .keyboardShortcut(settings.config.keyboardShortcut(for: .sendNow))
+                    .disabled(!chats.canSend)
             }
         }
     }
@@ -35,13 +63,14 @@ struct ChatterApp: App {
 
 private struct NewChatButton: View {
     let model: ChatsModel
+    let shortcut: KeyboardShortcut?
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("New Chat") {
+        Button(Command.newChat.name) {
             model.newChat()
             openWindow(id: ChatterApp.windowID)
         }
-        .keyboardShortcut("n")
+        .keyboardShortcut(shortcut)
     }
 }

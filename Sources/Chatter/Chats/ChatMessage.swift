@@ -2,7 +2,8 @@ import Foundation
 
 struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
     enum Role: String, Codable, Sendable { case user, assistant }
-    enum Status: String, Codable, Sendable { case complete, generating, stopped, failed }
+    /// `queued` marks a user message waiting for the current reply to finish.
+    enum Status: String, Codable, Sendable { case complete, queued, generating, stopped, failed }
 
     let id: UUID
     let role: Role

@@ -2,21 +2,36 @@ import SwiftUI
 
 struct ChatsView: View {
     let model: ChatsModel
-    let settings: ModelSettings
+    let modelSettings: ModelSettings
+    let settings: SettingsStore
 
     var body: some View {
         NavigationSplitView {
             ChatSidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {
-            ConversationView(model: model)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        ModelPicker(settings: settings)
-                    }
-                }
+            switch settings.config.layout {
+            case .studio:
+                ConversationView(model: model, settings: modelSettings)
+            case .inset:
+                ConversationView(model: model, settings: modelSettings)
+                    .background(.background, in: .rect(cornerRadius: 14))
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.separator) }
+                    .padding([.trailing, .bottom], 8)
+                    .background(.windowBackground.secondary)
+            }
         }
         .navigationTitle(model.selectedChat?.title ?? "New Chat")
+        .tint(settings.config.accentColor?.color)
         .frame(minWidth: 640, minHeight: 420)
+        .alert("Settings weren't applied", isPresented: .constant(settings.error != nil)) {
+            Button("Open Settings") {
+                settings.dismissError()
+                settings.open()
+            }
+            Button("OK", role: .cancel, action: settings.dismissError)
+        } message: {
+            Text(settings.error ?? "")
+        }
     }
 }

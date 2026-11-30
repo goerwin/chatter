@@ -16,6 +16,8 @@ final class ChatsModel {
     @ObservationIgnored private let provider: any AIProvider
     @ObservationIgnored private var generation: Task<Void, Never>?
     @ObservationIgnored private var generatingReplyID: ChatMessage.ID?
+    /// Queued message IDs, oldest first, so chats are answered in the order they asked.
+    @ObservationIgnored private var queueOrder: [ChatMessage.ID] = []
     /// Avoids overwriting chats that exist on disk but couldn't be read.
     @ObservationIgnored private var canSave = true
 
@@ -26,8 +28,12 @@ final class ChatsModel {
             chats = try storage.load()
                 .map { chat in
                     var chat = chat
-                    for index in chat.messages.indices where chat.messages[index].status == .generating {
-                        chat.messages[index].status = .stopped
+                    for index in chat.messages.indices {
+                        switch chat.messages[index].status {
+                        case .generating: chat.messages[index].status = .stopped
+                        case .queued: chat.messages[index].status = .complete
+                        default: break
+                        }
                     }
                     return chat
                 }
@@ -44,20 +50,34 @@ final class ChatsModel {
     var preparationMessage: String { provider.preparationMessage }
 
     var canSend: Bool {
-        !isGenerating && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The last reply of the selected chat, when it was stopped or failed.
+    /// Messages in the selected chat waiting for the current reply to finish.
+    var queuedMessages: [ChatMessage] {
+        selectedChat?.messages.filter { $0.status == .queued } ?? []
+    }
+
+    /// When nothing is replying and the selected chat ends without a finished reply.
     var canRetry: Bool {
         guard !isGenerating, let last = selectedChat?.messages.last else { return false }
-        return last.role == .assistant && last.status != .complete
+        return last.role == .user || last.status != .complete
     }
 
     func newChat() {
         selectedChatID = nil
     }
 
-    func send() {
+    /// Selects the chat `offset` rows away in the sidebar, staying within the list.
+    func selectChat(offset: Int) {
+        guard !chats.isEmpty else { return }
+        let current = chats.firstIndex { $0.id == selectedChatID } ?? (offset > 0 ? -1 : chats.count)
+        selectedChatID = chats[min(chats.count - 1, max(0, current + offset))].id
+    }
+
+    /// Sends the draft. While a reply is being written, the draft waits in a queue,
+    /// unless `interrupting` stops that reply to send it right away.
+    func send(interrupting: Bool = false) {
         guard canSend else { return }
         let text = draft
         draft = ""
@@ -70,34 +90,82 @@ final class ChatsModel {
             id = chat.id
             selectedChatID = id
         }
-        update(id) { $0.messages.append(ChatMessage(role: .user, content: text)) }
-        generateReply(in: id)
+        let message = ChatMessage(role: .user, content: text, status: .queued)
+        queueOrder.append(message.id)
+        update(id) { $0.messages.append(message) }
+        if isGenerating, interrupting {
+            stopGeneration()
+            // The interrupted chat goes first, ahead of other chats' queues.
+            sendQueued(in: id)
+        } else if isGenerating {
+            save()
+        } else {
+            sendQueued(in: id)
+        }
+    }
+
+    func removeQueued(_ messageID: ChatMessage.ID) {
+        guard let id = chats.first(where: { $0.messages.contains { $0.id == messageID && $0.status == .queued } })?.id,
+              let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        chats[index].messages.removeAll { $0.id == messageID }
+        queueOrder.removeAll { $0 == messageID }
+        save()
     }
 
     func retry() {
         guard canRetry, let id = selectedChatID else { return }
-        update(id) { $0.messages.removeLast() }
+        update(id) { chat in
+            if chat.messages.last?.role == .assistant { chat.messages.removeLast() }
+        }
         generateReply(in: id)
     }
 
+    /// Stops the current reply, then sends any queued messages.
     func stop() {
-        generation?.cancel()
-        generation = nil
-        generatingReplyID = nil
-        guard let id = generatingChatID else { return }
-        generatingChatID = nil
-        update(id) { chat in
-            guard let index = chat.messages.indices.last, chat.messages[index].status == .generating else { return }
-            chat.messages[index].status = .stopped
-        }
-        save()
+        guard isGenerating else { return }
+        stopGeneration()
+        sendNextQueued()
     }
 
     func delete(_ id: Chat.ID) {
-        if generatingChatID == id { stop() }
+        let wasGenerating = generatingChatID == id
+        if wasGenerating { stopGeneration() }
         chats.removeAll { $0.id == id }
         if selectedChatID == id { selectedChatID = nil }
         save()
+        if wasGenerating { sendNextQueued() }
+    }
+
+    private func stopGeneration() {
+        generation?.cancel()
+        generation = nil
+        if let id = generatingChatID, let replyID = generatingReplyID {
+            updateReply(replyID, in: id) { $0.status = .stopped }
+        }
+        generatingChatID = nil
+        generatingReplyID = nil
+        save()
+    }
+
+    /// Sends the queued messages of the chat that queued first, if any.
+    private func sendNextQueued() {
+        for messageID in queueOrder {
+            if let chat = chats.first(where: { $0.messages.contains { $0.id == messageID } }) {
+                sendQueued(in: chat.id)
+                return
+            }
+        }
+        queueOrder = []
+    }
+
+    private func sendQueued(in id: Chat.ID) {
+        update(id) { chat in
+            for index in chat.messages.indices where chat.messages[index].status == .queued {
+                chat.messages[index].status = .complete
+                queueOrder.removeAll { $0 == chat.messages[index].id }
+            }
+        }
+        generateReply(in: id)
     }
 
     private func generateReply(in id: Chat.ID) {
@@ -140,6 +208,7 @@ final class ChatsModel {
         generatingReplyID = nil
         generation = nil
         save()
+        sendNextQueued()
     }
 
     private func updateReply(_ messageID: ChatMessage.ID, in id: Chat.ID, _ change: (inout ChatMessage) -> Void) {

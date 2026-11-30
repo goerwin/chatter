@@ -1,0 +1,76 @@
+import Foundation
+
+/// Settings from `~/.config/chatter/config.json`. The file holds only overrides;
+/// missing keys keep these defaults.
+struct Config: Equatable, Sendable {
+    enum Layout: String, CaseIterable, Sendable {
+        /// A flat sidebar next to the conversation.
+        case studio
+        /// The conversation sits on a raised card next to the sidebar.
+        case inset
+    }
+
+    var layout = Layout.studio
+    /// Nil: the system accent color.
+    var accentColor: ThemeColor?
+    /// Command title ("Chat: Next Chat") to its shortcut; nil removes the shortcut.
+    var shortcuts: [String: Shortcut?] = [:]
+
+    /// The shortcut a command uses. A key the config gives to one command is taken from
+    /// any command that has it by default.
+    func shortcut(for command: Command) -> Shortcut? {
+        if let shortcut = shortcuts[command.title] { return shortcut }
+        let taken = Set(shortcuts.values.compactMap { $0 })
+        return taken.contains(command.defaultShortcut) ? nil : command.defaultShortcut
+    }
+}
+
+/// A color for light and dark mode.
+struct ThemeColor: Equatable, Sendable {
+    var light: RGBColor
+    var dark: RGBColor
+}
+
+/// An sRGB color, 0...1 per channel.
+struct RGBColor: Equatable, Sendable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    /// "#7C83FF" or "7c83ff".
+    init?(hex: String) {
+        let digits = hex.hasPrefix("#") ? hex.dropFirst() : Substring(hex)
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+        red = Double(value >> 16 & 0xFF) / 255
+        green = Double(value >> 8 & 0xFF) / 255
+        blue = Double(value & 0xFF) / 255
+    }
+}
+
+struct ConfigError: Error, Equatable, LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+extension Config {
+    /// Parses the file. Empty or whitespace-only means all defaults.
+    static func parse(_ data: Data) throws(ConfigError) -> Config {
+        var config = Config()
+        guard !String(decoding: data, as: UTF8.self).allSatisfy(\.isWhitespace) else { return config }
+        let json: Any
+        do {
+            json = try JSONSerialization.jsonObject(with: data)
+        } catch {
+            let detail = (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String
+            throw ConfigError(message: "It isn't valid JSON" + (detail.map { ": \($0)" } ?? "."))
+        }
+        guard let values = json as? [String: Any] else { throw ConfigError(message: "It must be a JSON object: { ... }.") }
+        for key in values.keys.sorted() {
+            guard let setting = settings.first(where: { $0.key == key }) else {
+                throw ConfigError(message: "Unknown setting \"\(key)\". Settings are listed in the README.")
+            }
+            try setting.read(values[key]!, &config)
+        }
+        return config
+    }
+}

@@ -4,12 +4,17 @@ struct ModelPicker: View {
     @Bindable var settings: ModelSettings
 
     var body: some View {
-        Picker("Model", selection: $settings.selectedModel) {
-            ForEach(AIModel.allCases) { model in
-                Text(model.title).tag(model)
+        Menu(settings.selectedModel.title) {
+            Picker("Model", selection: $settings.selectedModel) {
+                ForEach(AIModel.allCases) { model in
+                    Text(model.title).tag(model)
+                }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         }
-        .pickerStyle(.menu)
+        .menuStyle(.borderlessButton)
+        .foregroundStyle(.secondary)
         .fixedSize()
         .help("Model used for the next reply")
     }

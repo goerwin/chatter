@@ -1,0 +1,95 @@
+import AppKit
+import Observation
+
+/// The config file's settings, read again whenever the file changes. A bad file keeps
+/// the last good settings and shows what's wrong.
+@MainActor
+@Observable
+final class SettingsStore {
+    private(set) var config = Config()
+    private(set) var error: String?
+
+    @ObservationIgnored let fileURL: URL
+    @ObservationIgnored private var stamp: [FileAttributeKey: AnyHashable]?
+    @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
+    @ObservationIgnored private var watchedURL: URL?
+    @ObservationIgnored private var activationObserver: NSObjectProtocol?
+
+    static let defaultFileURL: URL = {
+        if let path = ProcessInfo.processInfo.environment["CHATTER_CONFIG_PATH"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/chatter/config.json")
+    }()
+
+    init(fileURL: URL = SettingsStore.defaultFileURL) {
+        self.fileURL = fileURL
+        reloadIfChanged(force: true)
+        watchDirectory()
+        // Editors that save in place don't change the folder; catch those on return.
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reloadIfChanged() }
+        }
+    }
+
+    /// Creates the file if needed and opens it in the default editor.
+    func open() {
+        do {
+            if !FileManager.default.fileExists(atPath: fileURL.path) {
+                try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("{\n}\n".utf8).write(to: fileURL)
+            }
+            NSWorkspace.shared.open(fileURL)
+        } catch {
+            self.error = "The settings file couldn't be created at \(fileURL.path). \(error.localizedDescription)"
+        }
+    }
+
+    func dismissError() { error = nil }
+
+    func reloadIfChanged(force: Bool = false) {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
+        let current = attributes.map { [FileAttributeKey.modificationDate: $0[.modificationDate] as? AnyHashable, .size: $0[.size] as? AnyHashable].compactMapValues { $0 } }
+        guard force || current != stamp else { return }
+        stamp = current
+        guard let data = FileManager.default.contents(atPath: fileURL.path) else {
+            config = Config()
+            error = nil
+            return
+        }
+        do throws(ConfigError) {
+            let loaded = try Config.parse(data)
+            if loaded != config { config = loaded }
+            error = nil
+        } catch {
+            self.error = "\(fileURL.lastPathComponent): \(error.message)"
+        }
+    }
+
+    /// Saving a file usually replaces it, which changes its folder. Until the folder exists,
+    /// this watches its parent, so a folder created later is noticed too.
+    private func watchDirectory() {
+        let directory = fileURL.deletingLastPathComponent()
+        let exists = FileManager.default.fileExists(atPath: directory.path)
+        let watched = exists ? directory : directory.deletingLastPathComponent()
+        guard watchedURL != watched else { return }
+        watcher?.cancel()
+        watcher = nil
+        watchedURL = nil
+        let descriptor = Darwin.open(watched.path, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                self?.watchDirectory()
+                self?.reloadIfChanged()
+            }
+        }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+        watcher = source
+        watchedURL = watched
+    }
+}

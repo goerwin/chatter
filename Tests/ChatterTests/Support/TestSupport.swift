@@ -53,14 +53,19 @@ func waitUntil(timeout: TimeInterval = 2, until condition: () -> Bool) async {
 
 /// Shows the app's main view in an off-screen window.
 @MainActor
-func makeWindow(model: ChatsModel, settings: ModelSettings = ModelSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)) async -> NSWindow {
+func makeWindow(
+    model: ChatsModel,
+    settings: SettingsStore = SettingsStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID())/config.json"))
+) async -> NSWindow {
     _ = NSApplication.shared
     let window = NSWindow(
         contentRect: NSRect(x: -10000, y: -10000, width: 900, height: 600),
         styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false
     )
     window.isReleasedWhenClosed = false
-    window.contentView = NSHostingView(rootView: ChatsView(model: model, settings: settings))
+    window.contentView = NSHostingView(rootView: ChatsView(
+        model: model, modelSettings: ModelSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!), settings: settings
+    ))
     window.makeKeyAndOrderFront(nil)
     await settle(window)
     return window
@@ -87,15 +92,15 @@ func composer(in window: NSWindow) throws -> NSTextView {
     try XCTUnwrap(descendants(of: NSTextView.self, in: window.contentView!).first { $0.accessibilityLabel() == "Message" })
 }
 
-/// Types into the composer and presses Return, like a user would.
+/// Types into the composer and presses Return (with `modifiers`), like a user would.
 @MainActor
-func type(_ text: String, andSendIn window: NSWindow) async throws {
+func type(_ text: String, andSendIn window: NSWindow, modifiers: NSEvent.ModifierFlags = []) async throws {
     let input = try composer(in: window)
     window.makeFirstResponder(input)
     input.insertText(text, replacementRange: input.selectedRange())
     await settle(window, seconds: 0.05)
     let event = NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+        with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
         context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
     )!
     window.sendEvent(event)

@@ -5,10 +5,11 @@ private let readableWidth: CGFloat = 760
 
 struct ConversationView: View {
     let model: ChatsModel
+    let settings: ModelSettings
 
     var body: some View {
         Group {
-            if let chat = model.selectedChat, !chat.messages.isEmpty {
+            if let chat = model.selectedChat, chat.messages.contains(where: { $0.status != .queued }) {
                 MessageList(chat: chat, model: model)
                     .id(chat.id)
             } else {
@@ -20,7 +21,7 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(model: model)
+            Composer(model: model, settings: settings)
         }
     }
 }
@@ -34,7 +35,7 @@ private struct MessageList: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                ForEach(chat.messages) { message in
+                ForEach(chat.messages.filter { $0.status != .queued }) { message in
                     MessageView(
                         message: message,
                         preparationMessage: model.preparationMessage,
@@ -67,10 +68,14 @@ private struct MessageList: View {
 
 private struct Composer: View {
     @Bindable var model: ChatsModel
+    let settings: ModelSettings
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            ComposerInput(text: $model.draft, focusRequest: model.selectedChatID, onSubmit: model.send)
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(model.queuedMessages) { message in
+                QueuedMessageRow(text: message.content) { model.removeQueued(message.id) }
+            }
+            ComposerInput(text: $model.draft, focusRequest: model.selectedChatID, onSubmit: { model.send() })
                 .overlay(alignment: .topLeading) {
                     if model.draft.isEmpty {
                         Text("Ask anything")
@@ -82,24 +87,64 @@ private struct Composer: View {
                             .accessibilityHidden(true)
                     }
                 }
-            if model.isSelectedChatGenerating {
+            HStack(spacing: 8) {
+                ModelPicker(settings: settings)
+                Spacer(minLength: 0)
+                sendButton
+            }
+        }
+        .padding(.top, 10)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .frame(maxWidth: readableWidth)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+    }
+
+    @ViewBuilder
+    private var sendButton: some View {
+        Group {
+            if model.isSelectedChatGenerating && !model.canSend {
                 Button("Stop", systemImage: "stop.fill", action: model.stop)
-                    .help("Stop generating")
+                    .help("Stop the reply")
             } else {
-                Button("Send", systemImage: "arrow.up", action: model.send)
+                Button(model.isGenerating ? "Queue" : "Send", systemImage: "arrow.up") { model.send() }
                     .disabled(!model.canSend)
-                    .help(model.isGenerating ? "Wait for the current reply to finish" : "Send (Return). New line: Shift+Return")
+                    .help(model.isGenerating
+                          ? "Queue until the reply finishes (Return). Chat > Send Now sends it right away."
+                          : "Send (Return). New line: Shift+Return")
             }
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.circle)
         .labelStyle(.iconOnly)
-        .controlSize(.large)
-        .padding(.leading, 12)
-        .padding([.vertical, .trailing], 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
-        .frame(maxWidth: readableWidth)
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
+    }
+}
+
+private struct QueuedMessageRow: View {
+    let text: String
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Queued")
+                .font(.caption2.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.secondary)
+            Text(verbatim: text)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Remove queued message", systemImage: "xmark", action: onRemove)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+        }
+        .font(.callout)
+        .padding(.vertical, 5)
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
     }
 }

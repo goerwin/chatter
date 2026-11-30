@@ -147,4 +147,95 @@ final class ChatsModelTests: XCTestCase {
         let permissions = try FileManager.default.attributesOfItem(atPath: storage.fileURL.path)[.posixPermissions] as? Int
         XCTAssertEqual(permissions, 0o600)
     }
+
+    func testMessagesSentWhileReplyingWaitAndThenGoTogether() async {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.draft = "One"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        for text in ["Two", "Three"] {
+            model.draft = text
+            model.send()
+        }
+        XCTAssertEqual(model.queuedMessages.map(\.content), ["Two", "Three"])
+        XCTAssertEqual(provider.requests.count, 1)
+
+        provider.finish("Reply one")
+        await waitUntil { provider.requests.count == 2 }
+        XCTAssertEqual(provider.requests[1].map(\.content), ["One", "Reply one", "Two\n\nThree"])
+        XCTAssertTrue(model.queuedMessages.isEmpty)
+        provider.finish("Reply two")
+        await waitUntil { !model.isGenerating }
+        XCTAssertEqual(model.selectedChat?.messages.map(\.content), ["One", "Reply one", "Two", "Three", "Reply two"])
+    }
+
+    func testInterruptingStopsTheReplyAndSendsRightAway() async {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.draft = "Write a long story"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        provider.update("Once upon")
+        await waitUntil { model.selectedChat?.messages.last?.content == "Once upon" }
+
+        model.draft = "Make it short"
+        model.send(interrupting: true)
+        await waitUntil { provider.requests.count == 2 }
+        XCTAssertEqual(provider.requests[1].map(\.content), ["Write a long story", "Once upon", "Make it short"])
+        XCTAssertEqual(model.selectedChat?.messages[1].status, .stopped)
+    }
+
+    func testQueuedChatsAreAnsweredInTheOrderTheyAsked() async {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.draft = "Chat A"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        for text in ["Chat B", "Chat C"] {
+            model.newChat()
+            model.draft = text
+            model.send()
+        }
+        XCTAssertEqual(model.chats.count, 3)
+
+        provider.finish("A done")
+        await waitUntil { provider.requests.count == 2 }
+        XCTAssertEqual(provider.requests[1].map(\.content), ["Chat B"])
+        provider.finish("B done")
+        await waitUntil { provider.requests.count == 3 }
+        XCTAssertEqual(provider.requests[2].map(\.content), ["Chat C"])
+    }
+
+    func testRemovedQueuedMessagesAreNeverSentAndStopSendsTheRest() async {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.draft = "One"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        for text in ["Keep", "Drop"] {
+            model.draft = text
+            model.send()
+        }
+        model.removeQueued(model.queuedMessages[1].id)
+
+        model.stop()
+        await waitUntil { provider.requests.count == 2 }
+        // The stopped reply had no text yet, so both user messages go as one turn.
+        XCTAssertEqual(provider.requests[1].map(\.content), ["One\n\nKeep"])
+    }
+
+    func testPreviousAndNextChatStayWithinTheList() async {
+        let model = ChatsModel(storage: InMemoryChatStorage((1...3).map { _ in Chat() }), provider: ScriptedProvider())
+        let ids = model.chats.map(\.id)
+        model.selectChat(offset: 1)
+        XCTAssertEqual(model.selectedChatID, ids[0])
+        for _ in 1...3 { model.selectChat(offset: 1) }
+        XCTAssertEqual(model.selectedChatID, ids[2])
+        model.selectChat(offset: -1)
+        XCTAssertEqual(model.selectedChatID, ids[1])
+        model.newChat()
+        model.selectChat(offset: -1)
+        XCTAssertEqual(model.selectedChatID, ids[2])
+    }
 }

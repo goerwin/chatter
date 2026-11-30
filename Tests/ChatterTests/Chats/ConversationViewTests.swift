@@ -34,4 +34,28 @@ final class ConversationViewTests: XCTestCase {
         let texts = descendants(of: NSTextView.self, in: window.contentView!).map(\.string)
         XCTAssertTrue(texts.contains { $0.contains("Section 40") && !$0.contains("**") }, "\(texts)")
     }
+
+    func testReturnQueuesWhileReplyingAndSendNowInterrupts() async throws {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+
+        try await type("First question", andSendIn: window)
+        await waitUntil { provider.requests.count == 1 }
+        provider.update("Partial answer")
+        try await type("Second question", andSendIn: window)
+        XCTAssertEqual(model.queuedMessages.map(\.content), ["Second question"])
+        XCTAssertEqual(provider.requests.count, 1)
+        XCTAssertEqual(try composer(in: window).string, "")
+
+        let input = try composer(in: window)
+        input.insertText("Actually, answer this", replacementRange: input.selectedRange())
+        model.send(interrupting: true)
+        await waitUntil { provider.requests.count == 2 }
+        XCTAssertEqual(provider.requests[1].map(\.content), [
+            "First question", "Partial answer", "Second question\n\nActually, answer this",
+        ])
+        XCTAssertTrue(model.queuedMessages.isEmpty)
+    }
 }

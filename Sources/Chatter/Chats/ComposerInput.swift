@@ -1,13 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// A text view that grows with its text up to `maximumLines`, sends on Return,
-/// and inserts a new line on Shift+Return.
+/// A text view that grows with its text between `minimumLines` and `maximumLines`.
+/// Return submits and Shift+Return adds a new line.
 struct ComposerInput: NSViewRepresentable {
     @Binding var text: String
     /// Focuses the input each time this value changes.
     let focusRequest: AnyHashable?
-    var maximumLines = 8
+    var minimumLines = 2
+    var maximumLines = 10
     let onSubmit: () -> Void
 
     private static let style = ReadingTextStyle.body
@@ -65,7 +66,7 @@ struct ComposerInput: NSViewRepresentable {
         measurer.layout.ensureLayout(for: measurer.container)
         let lineHeight = Self.style.lineHeight(using: measurer.layout)
         let used = measurer.layout.usedRect(for: measurer.container).maxY
-        let textHeight = max(used, measurer.layout.extraLineFragmentRect.maxY, lineHeight)
+        let textHeight = max(used, measurer.layout.extraLineFragmentRect.maxY, lineHeight * CGFloat(minimumLines))
         let height = min(textHeight, lineHeight * CGFloat(maximumLines))
         return CGSize(width: width, height: ceil(height) + Self.inset.height * 2)
     }
