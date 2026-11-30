@@ -33,6 +33,29 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertNil(try fileJSON()["layout"])
     }
 
+    func testSettingsEditsLeaveOtherSettingsAsWritten() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"""
+        {
+          "accentColor": "#D9488F",
+          "models": [{ "source": "claudeCode", "id": "opus" }, { "source": "claudeCode", "id": "haiku", "name": "Haiku" }],
+          "shortcuts": { "Chat: Next Chat": "ALT+J" }
+        }
+        """#.utf8).write(to: file)
+        let store = SettingsStore(fileURL: file)
+
+        try store.update { $0.removeModel("claudeCode:opus") }
+        try store.update { $0.layout = .inset }
+
+        XCTAssertEqual(store.config.models.map(\.key), ["claudeCode:haiku"])
+        XCTAssertEqual(store.config.layout, .inset)
+        XCTAssertEqual(try fileJSON()["accentColor"] as? String, "#D9488F")
+        XCTAssertEqual(try fileJSON()["shortcuts"] as? [String: String], ["Chat: Next Chat": "ALT+J"])
+
+        try store.update { $0.layout = .studio }
+        XCTAssertNil(try fileJSON()["layout"], "A default leaves the file")
+    }
+
     func testAMistakeIsRejectedWithoutTouchingTheFile() throws {
         let store = SettingsStore(fileURL: file)
         try store.change { $0["shortcuts"] = ["Chat: Next Chat": "alt+j"] }

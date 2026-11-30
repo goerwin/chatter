@@ -94,6 +94,22 @@ final class ChatsModelTests: XCTestCase {
         XCTAssertEqual(model.selectedChat?.messages.last?.content, "Hello")
     }
 
+    func testOnlySetupErrorsOfferToOpenSettings() async {
+        let provider = ScriptedProvider()
+        provider.failure = APIRequest.missingKey(Account(id: "work", name: "Work", kind: .openai))
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.draft = "Hi"
+        model.send()
+        await waitUntil { !model.isGenerating }
+        XCTAssertEqual(model.selectedChat?.messages.last?.errorFix, .modelSettings)
+
+        provider.failure = ChatGenerationError.failed("Something broke. Check Settings › Models.")
+        model.retry()
+        await waitUntil { !model.isGenerating }
+        XCTAssertEqual(model.selectedChat?.messages.last?.error, "Something broke. Check Settings › Models.")
+        XCTAssertNil(model.selectedChat?.messages.last?.errorFix, "Naming the page isn't enough")
+    }
+
     func testDeletingTheReplyingChatStopsItAndStartsANewChat() async {
         let provider = ScriptedProvider()
         let storage = InMemoryChatStorage()
