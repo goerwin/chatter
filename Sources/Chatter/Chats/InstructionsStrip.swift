@@ -12,9 +12,11 @@ struct InstructionsStrip: View {
     @State private var isKeyboardFocused = false
     @Environment(\.accent) private var accent
 
-    /// The first line, without Markdown heading marks ("# Fix Grammar").
+    /// The first line with words in it, skipping lines that are only a tag ("<task>") and
+    /// Markdown heading marks ("# Fix Grammar").
     private var firstLine: String {
-        let line = text.split(whereSeparator: \.isNewline).first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        let line = lines.first { !$0.isEmpty && $0.range(of: #"^</?[\w.-]+>$"#, options: .regularExpression) == nil } ?? ""
         return line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
     }
 
