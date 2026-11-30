@@ -12,6 +12,8 @@ enum FocusCycle {
             guard event.keyCode == 48, modifiers.isSubset(of: .shift), let window = event.window,
                   let focused = window.firstResponder as? NSView,
                   targets(in: window).contains(where: { focused === $0 || focused.isDescendant(of: $0) }) else { return event }
+            // Inside the messages, Tab first steps through the focused message's actions.
+            if let messages = focused as? MessageKeyboard.KeyView, messages.handleTab(backward: modifiers.contains(.shift)) { return nil }
             move(by: modifiers.contains(.shift) ? -1 : 1, in: window)
             return nil
         }!

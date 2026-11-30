@@ -4,8 +4,10 @@ import SwiftUI
 struct MessageView: View {
     let message: ChatMessage
     let preparationMessage: String
-    /// The keyboard is on this message (Option+Tab, then Up and Down).
+    /// The keyboard is on this message (Tab to the messages, then Up and Down).
     var isKeyboardFocused = false
+    /// The keyboard is on one of this message's actions (Tab inside the message).
+    var focusedAction: MessageAction?
     /// Set when the reply can be generated again.
     let onRetry: (() -> Void)?
     @State private var isHovered = false
@@ -21,10 +23,13 @@ struct MessageView: View {
         .contentShape(.rect)
         .onHover { isHovered = $0 }
         .overlay {
-            if isKeyboardFocused {
+            if isKeyboardFocused && focusedAction == nil {
                 RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2).padding(-8)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Copy") { MessageCopy.copy(message, asMarkdown: false, to: pasteboard) }
+        .accessibilityAction(named: "Copy Markdown") { MessageCopy.copy(message, asMarkdown: true, to: pasteboard) }
     }
 
     @ViewBuilder
@@ -41,7 +46,9 @@ struct MessageView: View {
         case .assistant:
             VStack(alignment: .leading, spacing: 10) {
                 if !message.content.isEmpty {
-                    MarkdownText(source: message.content)
+                    MarkdownText(source: message.content, focusedCodeBlock: {
+                        if case .copyCode(let index) = focusedAction { index } else { nil }
+                    }())
                 }
                 status
             }
@@ -64,11 +71,11 @@ struct MessageView: View {
     private var actions: some View {
         let isVisible = (isHovered || isKeyboardFocused) && !message.content.isEmpty && message.status != .generating
         return HStack(spacing: 2) {
-            ActionButton(title: "Copy", systemImage: "doc.on.doc") {
+            ActionButton(title: "Copy", systemImage: "doc.on.doc", isKeyboardFocused: focusedAction == .copy) {
                 MessageCopy.copy(message, asMarkdown: false, to: pasteboard)
             }
             if message.role == .assistant {
-                ActionButton(title: "Copy Markdown", systemImage: "number") {
+                ActionButton(title: "Copy Markdown", systemImage: "number", isKeyboardFocused: focusedAction == .copyMarkdown) {
                     MessageCopy.copy(message, asMarkdown: true, to: pasteboard)
                 }
             }
@@ -115,6 +122,7 @@ private struct ActionButton: View {
 
     let title: String
     let systemImage: String
+    var isKeyboardFocused = false
     let action: () -> Void
     @State private var done = false
 
@@ -131,6 +139,9 @@ private struct ActionButton: View {
                 .font(.system(size: 12, weight: .medium))
         }
         .buttonStyle(IconButtonStyle(isDone: done))
+        .overlay {
+            if isKeyboardFocused { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 2) }
+        }
         .pointerStyle(.link)
         .help(done ? "Copied" : title)
         .accessibilityLabel(title)
@@ -160,6 +171,31 @@ enum MessageCopy {
     static func text(for message: ChatMessage, asMarkdown: Bool) -> String {
         guard message.role == .assistant, !asMarkdown else { return message.content }
         return ResponseMarkdown.render(message.content, style: .body).string
+    }
+
+    /// The code inside each fenced block of a reply, without the fences.
+    static func codeBlocks(in markdown: String) -> [String] {
+        guard let parsed = try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .full)) else { return [] }
+        var blocks: [(id: Int, text: String)] = []
+        for (intent, range) in parsed.runs[\.presentationIntent] {
+            guard let block = intent?.components.first(where: { if case .codeBlock = $0.kind { true } else { false } }) else { continue }
+            let text = String(parsed[range].characters)
+            if blocks.last?.id == block.identity { blocks[blocks.count - 1].text += text } else { blocks.append((block.identity, text)) }
+        }
+        return blocks.map { $0.text.trimmingCharacters(in: .newlines) }
+    }
+
+    @MainActor
+    static func perform(_ action: MessageAction, on message: ChatMessage, to pasteboard: NSPasteboard) {
+        switch action {
+        case .copy: copy(message, asMarkdown: false, to: pasteboard)
+        case .copyMarkdown: copy(message, asMarkdown: true, to: pasteboard)
+        case .copyCode(let index):
+            let blocks = codeBlocks(in: message.content)
+            guard blocks.indices.contains(index) else { return }
+            pasteboard.clearContents()
+            pasteboard.setString(blocks[index], forType: .string)
+        }
     }
 
     @MainActor

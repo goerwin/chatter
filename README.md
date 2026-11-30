@@ -14,8 +14,8 @@ Requires macOS 26 or later. Apple Intelligence requires a supported Mac with App
 - **Chats:** start one with **New Chat** or just type. Chats are saved locally, newest first. Right-click a chat or press Delete to remove it.
 - **Composer:** Return sends, Shift+Return adds a new line. While a reply is being written, Return queues your message and **Send Now** sends it right away. Stop interrupts a reply, then sends anything queued. Retry replaces a stopped or failed reply.
 - **Markdown:** replies format headings, lists, links, quotes, tables, and code.
-- **Copy:** hover a message for Copy (readable text) and, on replies, Copy Markdown.
-- **Keyboard:** Tab and Shift+Tab move between the message box, the model picker, the messages and the chat list. On the messages, Up and Down pick one, C copies it and Shift+C copies its Markdown.
+- **Copy:** hover a message for Copy (readable text) and, on replies, Copy Markdown. Hover a code block to copy just its code.
+- **Keyboard:** Tab and Shift+Tab move between the message box, the model and effort pickers, the messages and the chat list. In the messages, Up and Down move between messages, Page Up and Page Down move a screenful, and Home and End go to the first and last. Tab steps into the focused message's buttons (Copy, Copy Markdown, each code block's copy), and Return or Space presses one. C copies the focused message and Shift+C its Markdown.
 - **Models:** choose which models appear in the picker, and how hard Claude thinks. See [Models](#models).
 - **Updates:** use **Chatter > Check for Updates...**.
 

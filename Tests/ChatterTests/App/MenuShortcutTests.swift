@@ -60,6 +60,9 @@ final class MenuShortcutTests: XCTestCase {
         XCTAssertEqual(input.string, "Draft", "Tab doesn't type into the message")
         await pressKey("\t", code: 48, in: window)
         XCTAssertEqual((window.firstResponder as? NSView)?.identifier, MessageKeyboard.identifier)
+        // The message's Copy button, then out to the chat list.
+        await pressKey("\t", code: 48, in: window)
+        XCTAssertEqual((window.firstResponder as? NSView)?.identifier, MessageKeyboard.identifier)
         await pressKey("\t", code: 48, in: window)
         XCTAssertTrue(window.firstResponder is NSTableView)
         await pressKey("\t", code: 48, in: window)

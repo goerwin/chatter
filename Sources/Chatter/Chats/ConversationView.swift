@@ -48,43 +48,46 @@ private struct MessageList: View {
     @State private var followsReply = true
     /// The message the keyboard is on, while the list has keyboard focus.
     @State private var keyboardMessageID: ChatMessage.ID?
+    /// The focused message's action the keyboard is on, if any (Tab inside the message).
+    @State private var keyboardAction: Int?
+    /// Each message's frame in the content, for Page Up and Page Down.
+    @State private var frames: [ChatMessage.ID: CGRect] = [:]
+    /// The content you can see, above the composer.
+    @State private var visible = CGRect.zero
     @Environment(\.pasteboard) private var pasteboard
 
+    private static let content = "messages"
     private var messages: [ChatMessage] { chat.messages.filter { $0.status != .queued } }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(messages) { message in
+                    let isFocused = keyboardMessageID == message.id
                     MessageView(
                         message: message,
                         preparationMessage: model.preparationMessage,
-                        isKeyboardFocused: keyboardMessageID == message.id,
+                        isKeyboardFocused: isFocused,
+                        focusedAction: isFocused ? keyboardAction.flatMap { MessageAction.all(for: message)[safe: $0] } : nil,
                         onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil
                     )
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[message.id] = $0 }
                 }
             }
             .frame(maxWidth: readableWidth)
             .padding(.horizontal, 24)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
+            .coordinateSpace(.named(Self.content))
         }
         .background {
             MessageKeyboard(
                 onFocusChange: { focused in
+                    keyboardAction = nil
                     keyboardMessageID = focused ? messages.last?.id : nil
                     if let keyboardMessageID { position.scrollTo(id: keyboardMessageID) }
                 },
-                onMove: { offset in
-                    guard let current = messages.firstIndex(where: { $0.id == keyboardMessageID }) else { return }
-                    let next = messages[min(messages.count - 1, max(0, current + offset))].id
-                    keyboardMessageID = next
-                    withAnimation { position.scrollTo(id: next) }
-                },
-                onCopy: { asMarkdown in
-                    guard let message = messages.first(where: { $0.id == keyboardMessageID }) else { return }
-                    MessageCopy.copy(message, asMarkdown: asMarkdown, to: pasteboard)
-                }
+                onKey: handle
             )
         }
         .scrollPosition($position)
@@ -93,6 +96,8 @@ private struct MessageList: View {
         // Stay at the bottom while content grows (a reply streaming in, or replies measuring
         // their height as the chat opens), unless you've scrolled up to read.
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { old, new in
+            visible = CGRect(x: 0, y: new.visibleRect.minY, width: new.visibleRect.width,
+                             height: max(0, new.visibleRect.height - new.contentInsets.bottom))
             if new.contentSize.height != old.contentSize.height {
                 if followsReply { position.scrollTo(edge: .bottom) }
             } else {
@@ -103,6 +108,51 @@ private struct MessageList: View {
             followsReply = true
             position.scrollTo(edge: .bottom)
         }
+    }
+
+    private func handle(_ key: MessageKeyboard.Key) -> Bool {
+        guard let current = messages.firstIndex(where: { $0.id == keyboardMessageID }) else { return false }
+        let actions = MessageAction.all(for: messages[current])
+        switch key {
+        case .up, .down:
+            focus(min(messages.count - 1, max(0, current + (key == .up ? -1 : 1))))
+        case .home:
+            focus(0)
+            position.scrollTo(edge: .top)
+        case .end:
+            focus(messages.count - 1)
+            position.scrollTo(edge: .bottom)
+        case .pageUp, .pageDown:
+            let step = MessagePaging.step(
+                down: key == .pageDown, focused: current,
+                frames: messages.map { frames[$0.id] ?? .zero }, visible: visible
+            )
+            switch step {
+            case .scroll(let y): withAnimation { position.scrollTo(y: y) }
+            case .focus(let index, let atTop): focus(index, anchor: atTop ? .top : .bottom)
+            case nil: break
+            }
+        case .copy(let asMarkdown):
+            MessageCopy.copy(messages[current], asMarkdown: asMarkdown, to: pasteboard)
+        case .activate:
+            guard let keyboardAction, actions.indices.contains(keyboardAction) else { return false }
+            MessageCopy.perform(actions[keyboardAction], on: messages[current], to: pasteboard)
+        case .tab(let backward):
+            // Forward: message, then each action, then out. Backward retraces those steps.
+            let next = backward ? keyboardAction.map { $0 - 1 } : (keyboardAction ?? -1) + 1
+            guard let next, next >= -1, next < actions.count else {
+                keyboardAction = nil
+                return false
+            }
+            keyboardAction = next >= 0 ? next : nil
+        }
+        return true
+    }
+
+    private func focus(_ index: Int, anchor: UnitPoint? = nil) {
+        keyboardAction = nil
+        keyboardMessageID = messages[index].id
+        withAnimation { position.scrollTo(id: messages[index].id, anchor: anchor) }
     }
 }
 

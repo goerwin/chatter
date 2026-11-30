@@ -5,6 +5,8 @@ import SwiftUI
 struct MarkdownText: NSViewRepresentable {
     let source: String
     var style = ReadingTextStyle.body
+    /// The code block whose copy button has keyboard focus.
+    var focusedCodeBlock: Int?
 
     func makeNSView(context: Context) -> SelectableTextView {
         let view = SelectableTextView(style: style)
@@ -14,6 +16,7 @@ struct MarkdownText: NSViewRepresentable {
 
     func updateNSView(_ view: SelectableTextView, context: Context) {
         view.pasteboard = context.environment.pasteboard
+        view.focusedCodeBlock = focusedCodeBlock
         if view.update(source, rendersMarkdown: true) { view.invalidateIntrinsicContentSize() }
     }
 

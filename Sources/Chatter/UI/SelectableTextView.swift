@@ -82,8 +82,28 @@ final class SelectableTextView: NSTextView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        super.mouseMoved(with: event)
-        showCodeButton(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        showCodeButton(at: point)
+        // The text view would switch to the text cursor here, over the button too.
+        if codeButtons.contains(where: { !$0.isHidden && $0.frame.contains(point) }) {
+            NSCursor.pointingHand.set()
+        } else {
+            super.mouseMoved(with: event)
+        }
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if codeButtons.contains(where: { !$0.isHidden && $0.frame.contains(point) }) {
+            NSCursor.pointingHand.set()
+        } else {
+            super.cursorUpdate(with: event)
+        }
+    }
+
+    /// The code block whose copy button has keyboard focus, shown with a focus ring.
+    var focusedCodeBlock: Int? {
+        didSet { if focusedCodeBlock != oldValue { showCodeButton(at: nil) } }
     }
 
     override func mouseEntered(with event: NSEvent) {
@@ -98,8 +118,9 @@ final class SelectableTextView: NSTextView {
 
     private func showCodeButton(at point: NSPoint?) {
         guard let layout = layoutManager as? RoundedCodeLayoutManager else { return }
-        for (button, block) in zip(codeButtons, layout.codeBlocks()) {
-            button.isHidden = !(point.map { block.rect.contains($0) } ?? false)
+        for (index, (button, block)) in zip(codeButtons, layout.codeBlocks()).enumerated() {
+            button.isKeyboardFocused = index == focusedCodeBlock
+            button.isHidden = !(button.isKeyboardFocused || (point.map { block.rect.contains($0) } ?? false))
         }
     }
 
@@ -126,6 +147,7 @@ final class SelectableTextView: NSTextView {
             button.code = (storage.string as NSString).substring(with: block.range).trimmingCharacters(in: .newlines)
             button.pasteboard = pasteboard
         }
+        showCodeButton(at: window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) })
     }
 
     func measuredSize(width: CGFloat) -> NSSize {
@@ -148,6 +170,7 @@ final class CodeCopyButton: NSButton {
     var code = ""
     var pasteboard: NSPasteboard = .general
     private var isHovered = false { didSet { needsDisplay = true } }
+    var isKeyboardFocused = false { didSet { needsDisplay = true } }
 
     init() {
         super.init(frame: .zero)
@@ -173,7 +196,9 @@ final class CodeCopyButton: NSButton {
         let alpha: CGFloat = isHighlighted ? 0.16 : isHovered ? 0.09 : 0
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
+            layer?.borderColor = NSColor.controlAccentColor.cgColor
         }
+        layer?.borderWidth = isKeyboardFocused ? 2 : 0
     }
 
     override func updateTrackingAreas() {
@@ -187,7 +212,7 @@ final class CodeCopyButton: NSButton {
     override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 
-    @objc private func copyCode() {
+    @objc func copyCode() {
         pasteboard.clearContents()
         pasteboard.setString(code, forType: .string)
         showIcon("checkmark")
