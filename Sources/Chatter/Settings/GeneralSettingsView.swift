@@ -11,7 +11,7 @@ struct GeneralSettingsView: View {
         Form {
             Picker("Layout", selection: Binding(
                 get: { settings.config.layout },
-                set: { layout in save { $0["layout"] = layout == Config().layout ? nil : layout.rawValue } }
+                set: { layout in save { $0.layout = layout } }
             )) {
                 Text("Studio").tag(Config.Layout.studio)
                 Text("Inset").tag(Config.Layout.inset)
@@ -27,11 +27,11 @@ struct GeneralSettingsView: View {
                     }
                     ColorPicker("Accent color", selection: Binding(
                         get: { settings.config.accentColor?.color ?? .accentColor },
-                        set: { color in save { $0["accentColor"] = Self.hex(color) } }
+                        set: { color in save { $0.accentColor = RGBColor(color).map { ThemeColor(light: $0, dark: $0) } } }
                     ), supportsOpacity: false)
                     .labelsHidden()
                     if settings.config.accentColor != nil {
-                        Button("Use System") { save { $0["accentColor"] = nil } }
+                        Button("Use System") { save { $0.accentColor = nil } }
                     }
                 }
             }
@@ -39,7 +39,7 @@ struct GeneralSettingsView: View {
             Section {
                 Picker("Default model", selection: Binding(
                     get: { settings.config.defaultModel },
-                    set: { key in save { $0["defaultModel"] = key } }
+                    set: { key in save { $0.defaultModel = key } }
                 )) {
                     Text("Last used").tag(String?.none)
                     ForEach(settings.config.models, id: \.key) { entry in
@@ -49,7 +49,7 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.menu)
                 Picker("Default effort", selection: Binding(
                     get: { settings.config.defaultEffort },
-                    set: { effort in save { $0["defaultEffort"] = effort?.rawValue } }
+                    set: { effort in save { $0.defaultEffort = effort } }
                 )) {
                     Text("Default").tag(Effort?.none)
                     ForEach(Effort.allCases, id: \.self) { Text($0.title).tag(Effort?.some($0)) }
@@ -73,7 +73,7 @@ struct GeneralSettingsView: View {
                     Spacer()
                     Button("Save") {
                         let text = instructions.trimmingCharacters(in: .whitespacesAndNewlines)
-                        save { $0["instructions"] = text.isEmpty ? nil : text }
+                        save { $0.instructions = text.isEmpty ? nil : text }
                     }
                     .disabled(instructions.trimmingCharacters(in: .whitespacesAndNewlines) == (settings.config.instructions ?? ""))
                 }
@@ -96,19 +96,12 @@ struct GeneralSettingsView: View {
         settings.config.models.first { $0.key == settings.config.defaultModel }
     }
 
-    private func save(_ edit: (inout [String: Any]) -> Void) {
+    private func save(_ edit: (inout Config) -> Void) {
         do throws(ConfigError) {
-            try settings.change(edit)
+            try settings.update(edit)
             message = nil
         } catch {
             message = error.message
         }
-    }
-
-    /// "#rrggbb" in sRGB.
-    static func hex(_ color: Color) -> String? {
-        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
-        let channels = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map { Int(($0 * 255).rounded()) }
-        return "#" + channels.map { String(format: "%02x", min(255, max(0, $0))) }.joined()
     }
 }

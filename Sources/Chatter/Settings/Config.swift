@@ -55,6 +55,17 @@ struct RGBColor: Equatable, Sendable {
     var green: Double
     var blue: Double
 
+    init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// Like "#7c83ff".
+    var hex: String {
+        "#" + [red, green, blue].map { String(format: "%02x", min(255, max(0, Int(($0 * 255).rounded())))) }.joined()
+    }
+
     /// "#7C83FF" or "7c83ff".
     init?(hex: String) {
         let digits = hex.hasPrefix("#") ? hex.dropFirst() : Substring(hex)

@@ -88,6 +88,29 @@ final class SettingsStore {
         reloadIfChanged(force: true)
     }
 
+    /// Changes the settings and saves them. Only the settings `edit` changes are written, so
+    /// the rest of the file stays as you wrote it.
+    func update(_ edit: (inout Config) -> Void) throws(ConfigError) {
+        // Edits start from what's in the file now, even if the watcher hasn't caught up yet.
+        reloadIfChanged(force: true)
+        if let error { throw ConfigError(message: "\(error) Fix it with Open Settings File first.") }
+        var updated = config
+        edit(&updated)
+        let changed = Config.settings.filter { !Self.isSame($0.write(config), $0.write(updated)) }
+        guard !changed.isEmpty else { return }
+        try change { values in
+            for setting in changed { values[setting.key] = setting.write(updated) }
+        }
+    }
+
+    private static func isSame(_ a: Any?, _ b: Any?) -> Bool {
+        switch (a, b) {
+        case (nil, nil): true
+        case let (a?, b?): (a as AnyObject).isEqual(b)
+        default: false
+        }
+    }
+
     func reloadIfChanged(force: Bool = false) {
         let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
         let current = attributes.map { [FileAttributeKey.modificationDate: $0[.modificationDate] as? AnyHashable, .size: $0[.size] as? AnyHashable].compactMapValues { $0 } }

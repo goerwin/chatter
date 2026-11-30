@@ -24,6 +24,14 @@ extension ThemeColor {
     }
 }
 
+extension RGBColor {
+    /// The color in sRGB, if it converts.
+    init?(_ color: Color) {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        self.init(red: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent)
+    }
+}
+
 extension Config {
     func keyboardShortcut(for command: Command) -> KeyboardShortcut? {
         shortcut(for: command)?.keyboardShortcut

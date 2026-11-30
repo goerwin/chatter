@@ -12,9 +12,9 @@ struct ShortcutsSettingsView: View {
                     LabeledContent {
                         HStack(spacing: 6) {
                             ShortcutRecorder(shortcut: settings.config.shortcut(for: command)) { shortcut in
-                                set(command, to: shortcut.text)
+                                set(command, to: shortcut)
                             }
-                            Button("Clear", systemImage: "xmark") { set(command, to: "") }
+                            Button("Clear", systemImage: "xmark") { set(command, to: Shortcut?.none) }
                                 .disabled(settings.config.shortcut(for: command) == nil)
                                 .help("No shortcut")
                             Button("Reset", systemImage: "arrow.counterclockwise") { set(command, to: nil) }
@@ -43,14 +43,10 @@ struct ShortcutsSettingsView: View {
         .formStyle(.grouped)
     }
 
-    /// `nil` goes back to the default; "" removes the shortcut.
-    private func set(_ command: Command, to text: String?) {
+    /// `nil` goes back to the default; `.some(nil)` removes the shortcut.
+    private func set(_ command: Command, to shortcut: Shortcut??) {
         do throws(ConfigError) {
-            try settings.change { values in
-                var shortcuts = values["shortcuts"] as? [String: Any] ?? [:]
-                shortcuts[command.title] = text
-                values["shortcuts"] = shortcuts.isEmpty ? nil : shortcuts
-            }
+            try settings.update { $0.shortcuts[command.title] = shortcut }
             message = nil
         } catch {
             message = error.message

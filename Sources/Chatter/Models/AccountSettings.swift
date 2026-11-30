@@ -49,7 +49,7 @@ struct AccountSection: View {
             if account.kind == .anthropic {
                 Picker("Send key as", selection: Binding(
                     get: { account.keyHeader },
-                    set: { header in save { $0["keyHeader"] = header == .apiKey ? nil : header.rawValue } }
+                    set: { header in save { $0.keyHeader = header } }
                 )) {
                     ForEach(Account.KeyHeader.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
@@ -100,7 +100,7 @@ struct AccountSection: View {
     private func saveName() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard trimmed != account.name else { return }
-        save { $0["name"] = trimmed }
+        save { $0.name = trimmed }
     }
 
     private func saveAddress() {
@@ -124,22 +124,9 @@ struct AccountSection: View {
         }
     }
 
-    private func save(_ edit: @escaping (inout [String: Any]) -> Void) {
-        let id = account.id
-        Self.changeAccounts(settings, onError: onError) { accounts in
-            guard let index = accounts.firstIndex(where: { $0["id"] as? String == id }) else { return }
-            edit(&accounts[index])
-        }
-    }
-
-    /// Edits the settings file's `accounts` list.
-    static func changeAccounts(_ settings: SettingsStore, onError: (String) -> Void, _ edit: @escaping (inout [[String: Any]]) -> Void) {
+    private func save(_ edit: (inout Account) -> Void) {
         do throws(ConfigError) {
-            try settings.change { values in
-                var accounts = values["accounts"] as? [[String: Any]] ?? []
-                edit(&accounts)
-                values["accounts"] = accounts.isEmpty ? nil : accounts
-            }
+            try settings.update { $0.updateAccount(account.id, edit) }
         } catch {
             onError(error.message)
         }
@@ -176,25 +163,6 @@ struct DeleteAccountSection: View {
         } catch {
             onError(error.message)
         }
-    }
-}
-
-extension SettingsStore {
-    /// Removes an account with its models, the default model if it was one of them, and what
-    /// this Mac keeps for it: its key, base URL and switch.
-    func deleteAccount(_ account: Account, secrets: any SecretStore) throws(ConfigError) {
-        let id = account.id
-        try change { values in
-            var accounts = values["accounts"] as? [[String: Any]] ?? []
-            accounts.removeAll { $0["id"] as? String == id }
-            values["accounts"] = accounts.isEmpty ? nil : accounts
-            var models = values["models"] as? [[String: Any]] ?? []
-            models.removeAll { $0["source"] as? String == id }
-            values["models"] = models.isEmpty ? nil : models
-            if (values["defaultModel"] as? String)?.hasPrefix("\(id):") == true { values["defaultModel"] = nil }
-        }
-        try? secrets.setSecret(nil, for: account.secretName)
-        machine.forget(account: id)
     }
 }
 
@@ -265,20 +233,17 @@ struct AddAccountSheet: View {
             message = "The base URL must be a web address, like \(kind.defaultBaseURL.absoluteString)."
             return
         }
-        let id = Account.makeID(from: name, taken: Set(settings.config.accounts.map(\.id)))
-        var account: [String: Any] = ["id": id, "name": name, "type": kind.rawValue]
-        if kind == .anthropic, keyHeader != .apiKey { account["keyHeader"] = keyHeader.rawValue }
-        var failed = false
-        AccountSection.changeAccounts(settings, onError: { failed = true; message = $0 }) { $0.append(account) }
-        guard !failed else { return }
-        settings.machine.setBaseURL(url, forAccount: id)
+        var account = Account(id: Account.makeID(from: name, taken: Set(settings.config.accounts.map(\.id))), name: name, kind: kind)
+        if kind == .anthropic { account.keyHeader = keyHeader }
         do {
-            try secrets.setSecret(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), for: Account(id: id, name: name, kind: kind).secretName)
+            try settings.update { $0.accounts.append(account) }
+            settings.machine.setBaseURL(url, forAccount: account.id)
+            try secrets.setSecret(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), for: account.secretName)
         } catch {
             message = error.localizedDescription
             return
         }
-        onAdd(id)
+        onAdd(account.id)
         dismiss()
     }
 }

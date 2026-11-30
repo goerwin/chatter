@@ -1,8 +1,8 @@
 import Foundation
 
-/// One `config.json` setting: how it's read and how the README describes it. `Config.settings`
-/// is the only list of settings, so the parser, its errors and the README's table (`make docs`)
-/// always agree.
+/// One `config.json` setting: how it's read and written, and how the README describes it.
+/// `Config.settings` is the only list of settings, so the parser, Settings' saving and the
+/// README's table (`make docs`) always agree.
 struct Setting: Sendable {
     let key: String
     /// The default, as Markdown.
@@ -12,6 +12,8 @@ struct Setting: Sendable {
     /// What it does, as Markdown.
     let summary: String
     let read: @Sendable (Any, inout Config) throws(ConfigError) -> Void
+    /// The JSON value for `config`, or nil for the default, which leaves the key out.
+    let write: @Sendable (Config) -> Any?
 }
 
 extension Config {
@@ -25,6 +27,8 @@ extension Config {
             summary: "Instructions for every chat, sent to every model, like \"Keep answers short\". Edit them in Settings › General."
         ) { value, config throws(ConfigError) in
             config.instructions = try Config.string(value, "instructions")
+        } write: { config in
+            config.instructions
         },
         Setting(
             key: "accounts", defaultValue: "none",
@@ -60,6 +64,12 @@ extension Config {
                 if let key = unknown.sorted().first { throw ConfigError(message: "\"\(label)\" has an unknown field \"\(key)\".") }
                 return account
             }
+        } write: { config in
+            config.accounts.isEmpty ? nil : config.accounts.map { account in
+                var item: [String: Any] = ["id": account.id, "name": account.name, "type": account.kind.rawValue]
+                if account.keyHeader != .apiKey { item["keyHeader"] = account.keyHeader.rawValue }
+                return item
+            }
         },
         Setting(
             key: "models", defaultValue: "none",
@@ -92,6 +102,13 @@ extension Config {
                 guard keys.insert(entry.key).inserted else { throw ConfigError(message: "\"\(id)\" from \(source.id) is listed twice in \"models\".") }
                 return entry
             }
+        } write: { config in
+            config.models.isEmpty ? nil : config.models.map { entry in
+                var item: [String: Any] = ["source": entry.source.id, "id": entry.id]
+                if entry.name != entry.id { item["name"] = entry.name }
+                if let effort = entry.effort { item["effort"] = effort.rawValue }
+                return item
+            }
         },
         Setting(
             key: "defaultModel", defaultValue: "the one you used last", values: #"a model from `models`, as `"source:id"`, like `"claudeCode:haiku"`"#,
@@ -104,6 +121,8 @@ extension Config {
                 throw ConfigError(message: "\"defaultModel\" must be a source and a model ID, like \"claudeCode:haiku\".")
             }
             config.defaultModel = key
+        } write: { config in
+            config.defaultModel
         },
         Setting(
             key: "defaultEffort", defaultValue: "the model's own", values: "`\"low\"`, `\"medium\"`, `\"high\"`, `\"xhigh\"`, `\"max\"`",
@@ -113,6 +132,8 @@ extension Config {
                 throw ConfigError(message: "\"defaultEffort\" must be one of \(Effort.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
             }
             config.defaultEffort = effort
+        } write: { config in
+            config.defaultEffort?.rawValue
         },
         Setting(
             key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }`"#,
@@ -136,6 +157,8 @@ extension Config {
                 }
                 config.shortcuts[command] = .some(shortcut)
             }
+        } write: { config in
+            config.shortcuts.isEmpty ? nil : config.shortcuts.mapValues { $0?.text ?? "" }
         }
     ]
 
@@ -154,7 +177,7 @@ extension Config {
 private extension Setting {
     typealias Path<Value> = WritableKeyPath<Config, Value> & Sendable
 
-    static func choice<Choice: RawRepresentable & CaseIterable & SendableMetatype>(
+    static func choice<Choice: RawRepresentable & CaseIterable & Equatable & SendableMetatype>(
         _ key: String, _ path: Path<Choice>, _ summary: String
     ) -> Setting where Choice.RawValue == String {
         let names = Choice.allCases.map { "\"\($0.rawValue)\"" }
@@ -166,6 +189,9 @@ private extension Setting {
                 throw ConfigError(message: "\"\(key)\" must be one of \(names.joined(separator: ", ")).")
             }
             config[keyPath: path] = choice
+        } write: { config in
+            let choice = config[keyPath: path]
+            return choice == Config()[keyPath: path] ? nil : choice.rawValue
         }
     }
 
@@ -183,6 +209,9 @@ private extension Setting {
                   let light = (modes["light"] as? String).flatMap(RGBColor.init(hex:)),
                   let dark = (modes["dark"] as? String).flatMap(RGBColor.init(hex:)) else { throw ConfigError(message: message) }
             config[keyPath: path] = ThemeColor(light: light, dark: dark)
+        } write: { config in
+            guard let color = config[keyPath: path] else { return nil }
+            return color.light == color.dark ? color.light.hex : ["light": color.light.hex, "dark": color.dark.hex]
         }
     }
 }

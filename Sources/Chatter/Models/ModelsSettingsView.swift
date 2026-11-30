@@ -213,11 +213,12 @@ private struct SourceModelsView: View {
 
     private func add(_ id: String) {
         let id = id.trimmingCharacters(in: .whitespaces)
-        ModelRow.change(settings, onError: { message = $0 }) { models in
-            guard !models.contains(where: { $0["source"] as? String == source.id && $0["id"] as? String == id }) else { return }
-            models.append(["source": source.id, "id": id])
+        do throws(ConfigError) {
+            try settings.update { $0.addModel(ModelEntry(source: source, id: id, name: id)) }
+            customID = ""
+        } catch {
+            message = error.message
         }
-        customID = ""
     }
 }
 
@@ -228,7 +229,8 @@ private struct ModelRow: View {
     let settings: SettingsStore
     let onError: (String) -> Void
 
-    private var entry: ModelEntry? { settings.config.models.first { $0.source.id == source.id && $0.id == item.id } }
+    private var key: String { ModelEntry(source: source, id: item.id, name: item.name).key }
+    private var entry: ModelEntry? { settings.config.models.first { $0.key == key } }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -242,7 +244,7 @@ private struct ModelRow: View {
             if source.supportsEffort, let entry {
                 Picker("Default effort", selection: Binding(
                     get: { entry.effort },
-                    set: { effort in update { $0["effort"] = effort?.rawValue } }
+                    set: { effort in save { $0.updateModel(key) { $0.effort = effort } } }
                 )) {
                     Text("Default").tag(Effort?.none)
                     ForEach(Effort.allCases, id: \.self) { Text($0.title).tag(Effort?.some($0)) }
@@ -254,13 +256,11 @@ private struct ModelRow: View {
             Toggle("Show in the picker", isOn: Binding(
                 get: { entry != nil },
                 set: { on in
-                    Self.change(settings, onError: onError) { models in
+                    save { config in
                         if on {
-                            var added: [String: Any] = ["source": source.id, "id": item.id]
-                            if item.name != item.id { added["name"] = item.name }
-                            models.append(added)
+                            config.addModel(ModelEntry(source: source, id: item.id, name: item.name))
                         } else {
-                            models.removeAll { $0["source"] as? String == source.id && $0["id"] as? String == item.id }
+                            config.removeModel(key)
                         }
                     }
                 }
@@ -271,21 +271,9 @@ private struct ModelRow: View {
         }
     }
 
-    private func update(_ edit: @escaping (inout [String: Any]) -> Void) {
-        Self.change(settings, onError: onError) { models in
-            guard let index = models.firstIndex(where: { $0["source"] as? String == source.id && $0["id"] as? String == item.id }) else { return }
-            edit(&models[index])
-        }
-    }
-
-    /// Edits the settings file's `models` list.
-    static func change(_ settings: SettingsStore, onError: (String) -> Void, _ edit: @escaping (inout [[String: Any]]) -> Void) {
+    private func save(_ edit: (inout Config) -> Void) {
         do throws(ConfigError) {
-            try settings.change { values in
-                var models = values["models"] as? [[String: Any]] ?? []
-                edit(&models)
-                values["models"] = models.isEmpty ? nil : models
-            }
+            try settings.update(edit)
         } catch {
             onError(error.message)
         }
