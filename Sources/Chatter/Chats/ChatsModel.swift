@@ -353,10 +353,8 @@ final class ChatsModel {
         chats.insert(chat, at: 0)
     }
 
-    /// Saves everything, drafts included. Call it before the app quits.
-    func persist() { save() }
-
-    private func save() {
+    /// Saves everything, drafts included. The app also calls it before it quits.
+    func save() {
         guard canSave else { return }
         do {
             try storage.save(chats.map { chat in

@@ -21,7 +21,7 @@ struct MarkdownText: NSViewRepresentable {
         view.useAccent(context.environment.accent)
         view.focusedCodeBlock = focusedCodeBlock
         view.pressFocusedCodeButton(codeActivation)
-        if view.update(source, rendersMarkdown: true) { view.invalidateIntrinsicContentSize() }
+        if view.update(source) { view.invalidateIntrinsicContentSize() }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: SelectableTextView, context: Context) -> CGSize? {

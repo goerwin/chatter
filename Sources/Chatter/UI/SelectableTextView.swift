@@ -6,7 +6,6 @@ final class SelectableTextView: NSTextView {
     private var codeButtons: [CodeCopyButton] = []
     private let readingStyle: ReadingTextStyle
     private var sourceText: String?
-    private var rendersMarkdown = false
 
     init(style: ReadingTextStyle) {
         readingStyle = style
@@ -17,7 +16,7 @@ final class SelectableTextView: NSTextView {
         layout.addTextContainer(container)
         super.init(frame: .zero, textContainer: container)
         isEditable = false
-        isRichText = false
+        isRichText = true
         drawsBackground = false
         font = style.font
         defaultParagraphStyle = style.paragraphStyle
@@ -31,36 +30,24 @@ final class SelectableTextView: NSTextView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    /// Renders `text` as Markdown. Returns false when it's what's shown already.
     @discardableResult
-    func update(_ text: String, rendersMarkdown: Bool = false) -> Bool {
-        guard sourceText != text || self.rendersMarkdown != rendersMarkdown,
-              let storage = textStorage else { return false }
+    func update(_ text: String) -> Bool {
+        guard sourceText != text, let storage = textStorage else { return false }
         sourceText = text
-        let wasMarkdown = self.rendersMarkdown
-        self.rendersMarkdown = rendersMarkdown
-        isRichText = rendersMarkdown
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: readingStyle.font, .foregroundColor: textColor ?? NSColor.labelColor,
-            .paragraphStyle: readingStyle.paragraphStyle,
-        ]
-        if rendersMarkdown {
-            let rendered = ResponseMarkdown.render(text, style: readingStyle)
-            let previousRange = NSRange(location: 0, length: storage.length)
-            if rendered.length >= storage.length, rendered.attributedSubstring(from: previousRange).isEqual(to: storage) {
-                storage.append(rendered.attributedSubstring(from: NSRange(location: storage.length, length: rendered.length - storage.length)))
-            } else {
-                let selection = selectedRanges
-                storage.setAttributedString(rendered)
-                selectedRanges = selection.map {
-                    let range = $0.rangeValue
-                    let location = min(range.location, rendered.length)
-                    return NSValue(range: NSRange(location: location, length: min(range.length, rendered.length - location)))
-                }
-            }
-        } else if !wasMarkdown, !string.isEmpty, text.hasPrefix(string) {
-            storage.append(NSAttributedString(string: (text as NSString).substring(from: storage.length), attributes: attributes))
+        let rendered = ResponseMarkdown.render(text, style: readingStyle)
+        let previousRange = NSRange(location: 0, length: storage.length)
+        // A streaming reply usually only grows, so append instead of replacing everything.
+        if rendered.length >= storage.length, rendered.attributedSubstring(from: previousRange).isEqual(to: storage) {
+            storage.append(rendered.attributedSubstring(from: NSRange(location: storage.length, length: rendered.length - storage.length)))
         } else {
-            storage.setAttributedString(NSAttributedString(string: text, attributes: attributes))
+            let selection = selectedRanges
+            storage.setAttributedString(rendered)
+            selectedRanges = selection.map {
+                let range = $0.rangeValue
+                let location = min(range.location, rendered.length)
+                return NSValue(range: NSRange(location: location, length: min(range.length, rendered.length - location)))
+            }
         }
         measurements.removeAll()
         needsLayout = true

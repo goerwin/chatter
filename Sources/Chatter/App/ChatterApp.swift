@@ -50,7 +50,7 @@ struct ChatterApp: App {
         }
         _chats = State(initialValue: chats)
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { chats.persist() }
+            MainActor.assumeIsolated { chats.save() }
         }
     }
 

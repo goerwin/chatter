@@ -87,7 +87,7 @@ final class ResponseMarkdownTests: XCTestCase {
 
     func testNumberedItemsLineUpAndInlineCodeIsAChip() throws {
         let text = SelectableTextView(style: .body)
-        text.update("1. Heat water\n2. Steep for `2` minutes\n10. Taste", rendersMarkdown: true)
+        text.update("1. Heat water\n2. Steep for `2` minutes\n10. Taste")
         _ = text.measuredSize(width: 400)
         let layout = try XCTUnwrap(text.layoutManager)
         func x(of word: String) -> CGFloat {
