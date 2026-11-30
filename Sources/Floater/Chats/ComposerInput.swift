@@ -1,0 +1,130 @@
+import AppKit
+import SwiftUI
+
+/// A text view that grows with its text up to `maximumLines`, sends on Return,
+/// and inserts a new line on Shift+Return.
+struct ComposerInput: NSViewRepresentable {
+    @Binding var text: String
+    /// Focuses the input each time this value changes.
+    let focusRequest: AnyHashable?
+    var maximumLines = 8
+    let onSubmit: () -> Void
+
+    private static let style = ReadingTextStyle.body
+    private static let inset = NSSize(width: 4, height: 6)
+
+    func makeCoordinator() -> Coordinator { Coordinator(input: self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let view = InputTextView()
+        view.delegate = context.coordinator
+        view.isRichText = false
+        view.allowsUndo = true
+        view.isVerticallyResizable = true
+        view.isHorizontallyResizable = false
+        view.drawsBackground = false
+        view.font = Self.style.font
+        view.defaultParagraphStyle = Self.style.paragraphStyle
+        view.textColor = .labelColor
+        view.textContainerInset = Self.inset
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        view.isAutomaticQuoteSubstitutionEnabled = false
+        view.isAutomaticDashSubstitutionEnabled = false
+        view.autoresizingMask = [.width]
+        view.setAccessibilityLabel("Message")
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.documentView = view
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.input = self
+        guard let view = scroll.documentView as? InputTextView else { return }
+        view.onSubmit = onSubmit
+        if view.string != text { view.string = text }
+        if context.coordinator.focusRequest != focusRequest {
+            context.coordinator.focusRequest = focusRequest
+            view.wantsFocus = true
+            view.focusIfNeeded()
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        let measurer = context.coordinator.measurer
+        measurer.storage.setAttributedString(NSAttributedString(string: text, attributes: [
+            .font: Self.style.font, .paragraphStyle: Self.style.paragraphStyle,
+        ]))
+        measurer.container.containerSize = NSSize(width: max(1, width - Self.inset.width * 2), height: .greatestFiniteMagnitude)
+        measurer.layout.ensureLayout(for: measurer.container)
+        let lineHeight = Self.style.lineHeight(using: measurer.layout)
+        let used = measurer.layout.usedRect(for: measurer.container).maxY
+        let textHeight = max(used, measurer.layout.extraLineFragmentRect.maxY, lineHeight)
+        let height = min(textHeight, lineHeight * CGFloat(maximumLines))
+        return CGSize(width: width, height: ceil(height) + Self.inset.height * 2)
+    }
+
+    /// Measures text apart from the visible view, so sizing never changes it mid-layout.
+    @MainActor
+    final class Measurer {
+        let storage = NSTextStorage()
+        let layout = NSLayoutManager()
+        let container = NSTextContainer()
+
+        init() {
+            container.lineFragmentPadding = 0
+            storage.addLayoutManager(layout)
+            layout.addTextContainer(container)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var input: ComposerInput
+        var focusRequest: AnyHashable?
+        let measurer = Measurer()
+
+        init(input: ComposerInput) {
+            self.input = input
+            focusRequest = input.focusRequest
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let view = notification.object as? NSTextView else { return }
+            input.text = view.string
+            view.scrollRangeToVisible(view.selectedRange())
+        }
+    }
+}
+
+private final class InputTextView: NSTextView {
+    var wantsFocus = true
+    var onSubmit: (() -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusIfNeeded()
+    }
+
+    func focusIfNeeded() {
+        guard wantsFocus, let window else { return }
+        wantsFocus = false
+        window.makeFirstResponder(self)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.shift, .command, .option, .control])
+        // 36 is Return and 76 is Enter. Marked text is an unfinished IME composition.
+        if [36, 76].contains(event.keyCode), modifiers.isEmpty, !hasMarkedText() {
+            onSubmit?()
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+}

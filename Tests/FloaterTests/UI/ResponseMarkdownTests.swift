@@ -1,0 +1,87 @@
+import AppKit
+import XCTest
+@testable import Floater
+
+@MainActor
+final class ResponseMarkdownTests: XCTestCase {
+    func testRepliesRenderMarkdown() async throws {
+        let markdown = """
+        # A useful reply
+
+        Some **bold**, *italic*, ~~removed~~ and `inline code` with a [link](https://example.com).
+
+        - First item
+        - Second item
+          - Nested item
+
+        3. Third item
+        4. Fourth item
+
+        > A quoted sentence.
+
+        ```swift
+        let greeting = "Hello"
+        print(greeting)
+        ```
+
+        | Name | Value |
+        | :--- | ---: |
+        | Greeting | Hello |
+        """
+        var chat = Chat()
+        chat.messages = [ChatMessage(role: .user, content: "Help"), ChatMessage(role: .assistant, content: markdown)]
+        let model = ChatsModel(storage: InMemoryChatStorage([chat]), provider: ScriptedProvider())
+        model.selectedChatID = chat.id
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        let reply = try XCTUnwrap(descendants(of: SelectableTextView.self, in: window.contentView!).first)
+        XCTAssertTrue(reply.string.hasPrefix("A useful reply\n"))
+        XCTAssertFalse(reply.string.contains("**"))
+        XCTAssertFalse(reply.string.contains("```"))
+        XCTAssertTrue(reply.string.contains("•\tFirst item\n•\tSecond item"))
+        XCTAssertTrue(reply.string.contains("3.\tThird item\n4.\tFourth item"))
+        XCTAssertTrue(reply.string.contains("let greeting = \"Hello\"\nprint(greeting)"))
+        XCTAssertTrue(reply.isSelectable)
+        let content = reply.attributedString()
+        let boldFont = try XCTUnwrap(content.attribute(.font, at: (reply.string as NSString).range(of: "bold").location, effectiveRange: nil) as? NSFont)
+        XCTAssertTrue(boldFont.fontDescriptor.symbolicTraits.contains(.bold))
+        let headingFont = try XCTUnwrap(content.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        XCTAssertGreaterThan(headingFont.pointSize, ReadingTextStyle.body.fontSize)
+        let link = content.attribute(.link, at: (reply.string as NSString).range(of: "link").location, effectiveRange: nil) as? URL
+        XCTAssertEqual(link?.absoluteString, "https://example.com")
+        let codeFont = try XCTUnwrap(content.attribute(.font, at: (reply.string as NSString).range(of: "let greeting").location, effectiveRange: nil) as? NSFont)
+        XCTAssertTrue(codeFont.isFixedPitch)
+        let italicFont = try XCTUnwrap(content.attribute(.font, at: (reply.string as NSString).range(of: "italic").location, effectiveRange: nil) as? NSFont)
+        XCTAssertTrue(italicFont.fontDescriptor.symbolicTraits.contains(.italic))
+        XCTAssertEqual(content.attribute(.strikethroughStyle, at: (reply.string as NSString).range(of: "removed").location, effectiveRange: nil) as? Int, NSUnderlineStyle.single.rawValue)
+        let layout = try XCTUnwrap(reply.layoutManager)
+        let container = try XCTUnwrap(reply.textContainer)
+        func bounds(of text: String) -> NSRect {
+            let range = (reply.string as NSString).range(of: text)
+            return layout.boundingRect(forGlyphRange: layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil), in: container)
+        }
+        XCTAssertEqual(bounds(of: "Name").minY, bounds(of: "Value").minY, accuracy: 1)
+        XCTAssertLessThan(bounds(of: "Name").maxX, bounds(of: "Value").minX)
+        XCTAssertLessThan(bounds(of: "Name").minY, bounds(of: "Greeting").minY)
+        XCTAssertLessThanOrEqual(bounds(of: "Greeting").maxY, reply.bounds.maxY)
+    }
+
+    func testGrowingReplyReformatsCompletedMarkdown() async throws {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        model.draft = "Hi"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        provider.update("A **growing")
+        await settle(window)
+        provider.update("A **growing reply**")
+        await settle(window)
+        let text = try XCTUnwrap(descendants(of: SelectableTextView.self, in: window.contentView!).first)
+        XCTAssertEqual(text.string, "A growing reply")
+        provider.update("```swift\nlet value = 1")
+        await settle(window)
+        XCTAssertTrue(text.string.contains("let value = 1"))
+    }
+}

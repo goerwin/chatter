@@ -5,24 +5,20 @@ let package = Package(
     name: "Floater",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "Floater", targets: ["Floater"]),
-        .executable(name: "FloaterCLI", targets: ["FloaterCLI"])
+        .executable(name: "Floater", targets: ["Floater"])
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0")
     ],
     targets: [
-        .target(name: "FloaterCore"),
         .executableTarget(
             name: "Floater",
-            dependencies: ["FloaterCore", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
             ]
         ),
-        .executableTarget(name: "FloaterCLI", dependencies: ["FloaterCore"]),
-        .testTarget(name: "FloaterTests", dependencies: ["Floater"]),
-        .testTarget(name: "FloaterCoreTests", dependencies: ["FloaterCore"])
+        .testTarget(name: "FloaterTests", dependencies: ["Floater"])
     ],
     swiftLanguageModes: [.v6]
 )

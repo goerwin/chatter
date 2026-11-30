@@ -53,7 +53,6 @@ while IFS= read -r rpath; do
         /usr/bin/install_name_tool -delete_rpath "$rpath" "$FLOATER_APP_BUNDLE/Contents/MacOS/Floater"
     fi
 done < <(/usr/bin/otool -l "$FLOATER_APP_BUNDLE/Contents/MacOS/Floater" | awk '/cmd LC_RPATH/ { getline; getline; print $2 }')
-cp "$FLOATER_BUILD_BIN_DIR/FloaterCLI" "$FLOATER_APP_BUNDLE/Contents/MacOS/floater-cli"
 cp "$FLOATER_ROOT_DIR/Resources/Info.plist" "$FLOATER_APP_BUNDLE/Contents/Info.plist"
 cp "$FLOATER_ROOT_DIR/Resources/Generated/Floater.icns" "$FLOATER_APP_BUNDLE/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $FLOATER_VERSION" "$FLOATER_APP_BUNDLE/Contents/Info.plist"
@@ -98,7 +97,6 @@ if [[ "$FLOATER_BUILD_CONFIGURATION" != debug && -n "${CODE_SIGNING_IDENTITY:-}"
         /usr/bin/codesign --force --options runtime --timestamp --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_EMBEDDED_SPARKLE/$component"
     done
     /usr/bin/codesign --force --options runtime --timestamp --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
-    /usr/bin/codesign --force --options runtime --timestamp --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE/Contents/MacOS/floater-cli"
     /usr/bin/codesign --force --options runtime --timestamp --sign "$CODE_SIGNING_IDENTITY" "$FLOATER_APP_BUNDLE"
     verify_signing_certificate
 elif [[ -n "${CODE_SIGNING_IDENTITY:-}" ]]; then
