@@ -31,5 +31,6 @@ struct SettingsWindow: View {
             .overlay(alignment: .top) { Divider() }
         }
         .frame(width: 640, height: 520)
+        .tint(settings.config.accentColor?.color)
     }
 }

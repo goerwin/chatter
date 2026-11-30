@@ -12,7 +12,7 @@ struct ChatSidebar: View {
             ForEach(model.chats) { chat in
                 ChatRow(
                     chat: chat,
-                    isHovered: hoveredID == chat.id,
+                    isHovered: hoveredID == chat.id && renamingID != chat.id,
                     isReplying: model.generatingChatID == chat.id,
                     isRenaming: renamingID == chat.id,
                     onRename: { name in
@@ -22,16 +22,10 @@ struct ChatSidebar: View {
                     onStartRename: { renamingID = chat.id },
                     onDelete: { confirmDelete(chat) }
                 )
-                .tag(chat.id)
-                .listRowBackground(
-                    // Hover matches the selection's shape: the full row, inset like it.
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(hoveredID == chat.id && renamingID != chat.id ? Palette.surface : .clear)
-                        .padding(.horizontal, 10)
-                )
-                .onHover { hovering in
+                .selectableRow(isSelected: model.selectedChatID == chat.id, isHovered: hoveredID == chat.id && renamingID != chat.id) { hovering in
                     if hovering { hoveredID = chat.id } else if hoveredID == chat.id { hoveredID = nil }
                 }
+                .tag(chat.id)
                 .contextMenu {
                     Button("Rename…", systemImage: "pencil") { renamingID = chat.id }
                     Divider()
@@ -39,7 +33,7 @@ struct ChatSidebar: View {
                 }
             }
         }
-        .background(RowSpacing(height: 6))
+        .selectableListStyle()
         .onDeleteCommand {
             if let chat = model.selectedChat { confirmDelete(chat) }
         }
@@ -146,9 +140,7 @@ private struct ChatRow: View {
                     .help("Delete Chat")
             }
         }
-        .frame(minHeight: 22)
-        .padding(.vertical, 5)
-        .contentShape(.rect)
+        .frame(minHeight: 24)
         .accessibilityAction(named: "Rename", onStartRename)
         .accessibilityAction(named: "Delete", onDelete)
     }
@@ -170,21 +162,5 @@ private struct SidebarIconButtonStyle: ButtonStyle {
             .background(Color.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.09 : 0), in: .rect(cornerRadius: 6))
             .contentShape(.rect(cornerRadius: 6))
             .onHover { isHovered = $0 }
-    }
-}
-
-/// Space between the sidebar's rows, so the selection and hover highlights don't touch.
-/// The list is a table underneath; SwiftUI has no setting for this.
-private struct RowSpacing: NSViewRepresentable {
-    let height: CGFloat
-
-    func makeNSView(context: Context) -> NSView { NSView() }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        DispatchQueue.main.async { [weak view] in
-            guard let table = view?.window?.contentView?.firstDescendant(where: { $0 is NSTableView }) as? NSTableView,
-                  table.intercellSpacing.height != height else { return }
-            table.intercellSpacing = NSSize(width: table.intercellSpacing.width, height: height)
-        }
     }
 }

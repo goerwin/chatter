@@ -15,7 +15,7 @@ struct GeneralSettingsView: View {
                 Text("Studio").tag(Config.Layout.studio)
                 Text("Inset").tag(Config.Layout.inset)
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
 
             LabeledContent("Accent color") {
                 HStack(spacing: 10) {

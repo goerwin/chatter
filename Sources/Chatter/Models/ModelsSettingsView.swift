@@ -7,13 +7,18 @@ struct ModelsSettingsView: View {
     let settings: SettingsStore
     let secrets: any SecretStore
     @State private var source = ModelSource.claudeCode
+    @State private var hovered: ModelSource?
 
     var body: some View {
         HStack(spacing: 0) {
-            List(ModelSource.allCases, id: \.self, selection: $source) { source in
-                Label(source.title, systemImage: Self.icon(for: source))
+            List(ModelSource.allCases, id: \.self, selection: $source) { item in
+                Label(item.title, systemImage: Self.icon(for: item))
+                    .selectableRow(isSelected: source == item, isHovered: hovered == item) { hovering in
+                        if hovering { hovered = item } else if hovered == item { hovered = nil }
+                    }
             }
             .listStyle(.sidebar)
+            .selectableListStyle()
             .frame(width: 190)
             Divider()
             SourceModelsView(source: source, settings: settings, secrets: secrets)
