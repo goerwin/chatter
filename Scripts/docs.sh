@@ -4,7 +4,7 @@
 set -euo pipefail
 
 CHATTER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$CHATTER_ROOT_DIR/build/Chatter.app/Contents/MacOS/Chatter"
+APP="$CHATTER_ROOT_DIR/.build/app/Chatter.app/Contents/MacOS/Chatter"
 README="$CHATTER_ROOT_DIR/README.md"
 
 # Replaces the lines between a section's markers with the app's output.

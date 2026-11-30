@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 VERSION ?= 0.0.0
 CONFIGURATION ?= release
-BUILD_DIR ?= build
+BUILD_DIR ?= .build/app
 DIST_DIR ?= dist
 APP_BUNDLE := $(BUILD_DIR)/Chatter.app
 SPM_SCRATCH_DIR := .build/SwiftPM

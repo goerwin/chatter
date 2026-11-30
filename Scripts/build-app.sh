@@ -3,7 +3,7 @@ set -euo pipefail
 
 CHATTER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CHATTER_BUILD_CONFIGURATION="${1:-release}"
-CHATTER_APP_BUNDLE="$CHATTER_ROOT_DIR/build/Chatter.app"
+CHATTER_APP_BUNDLE="$CHATTER_ROOT_DIR/.build/app/Chatter.app"
 CHATTER_LOCAL_SIGNING_IDENTITY="${LOCAL_SIGNING_IDENTITY:-Goerwin Local Code Signing}"
 CHATTER_LOCAL_SIGNING_KEYCHAIN="${LOCAL_SIGNING_KEYCHAIN:-$HOME/Library/Keychains/goerwin-signing.keychain-db}"
 if [[ "$CHATTER_BUILD_CONFIGURATION" == debug ]]; then
