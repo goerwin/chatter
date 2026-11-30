@@ -182,25 +182,27 @@ enum ResponseMarkdown {
         }
     }
 
-    /// Makes web addresses written as plain text clickable, outside code.
-    static func linkBareAddresses(in text: NSMutableAttributedString) {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return }
-        for match in detector.matches(in: text.string, range: NSRange(location: 0, length: text.length)) {
-            guard let url = match.url,
-                  text.attribute(.link, at: match.range.location, effectiveRange: nil) == nil,
-                  text.attribute(.codeBlock, at: match.range.location, effectiveRange: nil) == nil,
-                  text.attribute(.inlineCode, at: match.range.location, effectiveRange: nil) == nil else { continue }
-            text.addAttribute(.link, value: url, range: match.range)
+    /// Makes web addresses and existing file paths written as plain text clickable. Code
+    /// stays plain, except inline code that is exactly one path, like `~/Desktop/demo.mov`.
+    static func linkBareAddresses(in text: NSMutableAttributedString, fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
+        for link in LinkFinder.links(in: text.string, fileExists: fileExists) {
+            let location = link.range.location
+            guard text.attribute(.link, at: location, effectiveRange: nil) == nil,
+                  text.attribute(.codeBlock, at: location, effectiveRange: nil) == nil else { continue }
+            var codeRange = NSRange()
+            if text.attribute(.inlineCode, at: location, longestEffectiveRange: &codeRange, in: NSRange(location: 0, length: text.length)) != nil {
+                guard link.url.isFileURL, codeRange == link.range else { continue }
+            }
+            text.addAttribute(.link, value: link.url, range: link.range)
         }
     }
 
-    /// Your message with its web addresses clickable.
-    static func linkedPlainText(_ source: String) -> AttributedString {
+    /// Your message with its web addresses and file paths clickable.
+    static func linkedPlainText(_ source: String, fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> AttributedString {
         var text = AttributedString(source)
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return text }
-        for match in detector.matches(in: source, range: NSRange(location: 0, length: (source as NSString).length)) {
-            guard let url = match.url, let range = Range(match.range, in: source), let linkRange = Range(range, in: text) else { continue }
-            text[linkRange].link = url
+        for link in LinkFinder.links(in: source, fileExists: fileExists) {
+            guard let range = Range(link.range, in: source), let linkRange = Range(range, in: text) else { continue }
+            text[linkRange].link = link.url
         }
         return text
     }

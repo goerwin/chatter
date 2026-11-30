@@ -134,4 +134,26 @@ final class ResponseMarkdownTests: XCTestCase {
         let mine = ResponseMarkdown.linkedPlainText("Read https://example.com please")
         XCTAssertEqual(mine.runs.compactMap(\.link).map(\.absoluteString), ["https://example.com"])
     }
+
+    func testExistingFilePathsOpenWhenClicked() {
+        let existing: Set<String> = ["/Users/me/notes.pdf", NSString("~/Desktop/demo.mov").expandingTildeInPath]
+        let exists: (String) -> Bool = { existing.contains($0) }
+        let source = "Open /Users/me/notes.pdf, then `~/Desktop/demo.mov`. Not /Users/me/missing.txt or `ls /Users/me/notes.pdf`."
+        let rendered = NSMutableAttributedString(attributedString: ResponseMarkdown.render(source, style: .body))
+        rendered.removeAttribute(.link, range: NSRange(location: 0, length: rendered.length))
+        ResponseMarkdown.linkBareAddresses(in: rendered, fileExists: exists)
+        let text = rendered.string as NSString
+        func link(_ fragment: String, at occurrence: Int = 0) -> URL? {
+            var range = text.range(of: fragment)
+            for _ in 0..<occurrence { range = text.range(of: fragment, range: NSRange(location: NSMaxRange(range), length: text.length - NSMaxRange(range))) }
+            return rendered.attribute(.link, at: range.location, effectiveRange: nil) as? URL
+        }
+        XCTAssertEqual(link("/Users/me/notes.pdf")?.path, "/Users/me/notes.pdf")
+        XCTAssertEqual(link("~/Desktop/demo.mov")?.path, NSString("~/Desktop/demo.mov").expandingTildeInPath)
+        XCTAssertNil(link("/Users/me/missing.txt"), "Paths that don't exist stay text")
+        XCTAssertNil(link("/Users/me/notes.pdf", at: 1), "A path inside a longer piece of code stays code")
+
+        let mine = ResponseMarkdown.linkedPlainText("See /Users/me/notes.pdf.", fileExists: exists)
+        XCTAssertEqual(mine.runs.compactMap(\.link).map(\.path), ["/Users/me/notes.pdf"])
+    }
 }
