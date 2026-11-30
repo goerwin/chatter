@@ -39,38 +39,54 @@ final class ModelSetupTests: XCTestCase {
         }
     }
 
-    func testRepliesUseTheChosenModelAndEffort() async throws {
+    func testEachChatKeepsItsOwnModelAndEffort() async throws {
         let opus = ModelEntry(source: .claudeCode, id: "opus", name: "Opus", effort: .high)
         let apple = ModelEntry(source: .appleIntelligence, id: "default", name: "Apple Intelligence")
-        var models: [ModelEntry] = []
+        let models = [opus, apple]
         var made: [(String, Effort?)] = []
-        let choice = ModelChoice(defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        let provider = SelectedModelProvider(choice: choice, models: { models }) { entry, effort in
-            made.append((entry.key, effort))
-            return ScriptedProvider()
+        let provider = ScriptedProvider()
+        let chats = ChatsModel(storage: InMemoryChatStorage(), lastSelection: ModelSelection(key: opus.key)) { selection in
+            ModelRouter.provider(for: selection, models: models) { entry, effort in
+                made.append((entry.key, effort))
+                return provider
+            }
         }
 
+        // A first chat on Opus at low effort.
+        chats.selection.effort = .low
+        chats.draft = "First"
+        chats.send()
+        await waitUntil { provider.requests.count == 1 }
+        XCTAssertEqual(made.last?.0, "claudeCode:opus")
+        XCTAssertEqual(made.last?.1, .low)
+        let first = try XCTUnwrap(chats.selectedChatID)
+
+        // A second chat switches to Apple Intelligence while the first is still replying.
+        chats.newChat()
+        XCTAssertEqual(chats.selection, ModelSelection(key: opus.key, effort: .low), "New chats start with the last choice")
+        chats.selection = ModelSelection(key: apple.key)
+        chats.draft = "Second"
+        chats.send()
+        provider.finish("First reply")
+        await waitUntil { provider.requests.count == 2 }
+        XCTAssertEqual(made.last?.0, "appleIntelligence:default")
+        XCTAssertNil(made.last?.1, "Apple Intelligence takes no effort")
+
+        // Back in the first chat, its own model and effort are still there.
+        chats.selectedChatID = first
+        XCTAssertEqual(chats.selection, ModelSelection(key: opus.key, effort: .low))
+        provider.finish("Second reply")
+        await waitUntil { !chats.isGenerating }
+    }
+
+    func testWithNoModelsAReplyExplainsWhereToAddOne() async {
         do {
-            try await provider.generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
+            try await ModelRouter.provider(for: ModelSelection(), models: []) { _, _ in ScriptedProvider() }
+                .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
             XCTFail("No models must explain where to add one")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("Settings › Models"))
         }
-
-        models = [opus, apple]
-        _ = provider.preparationMessage
-        XCTAssertEqual(made.last?.0, "claudeCode:opus")
-        XCTAssertEqual(made.last?.1, .high)
-        choice.setEffort(.low, for: opus)
-        _ = provider.preparationMessage
-        XCTAssertEqual(made.last?.1, .low)
-        choice.selectedKey = apple.key
-        _ = provider.preparationMessage
-        XCTAssertEqual(made.last?.0, "appleIntelligence:default")
-        XCTAssertNil(made.last?.1, "Apple Intelligence takes no effort")
-        models = [opus]
-        _ = provider.preparationMessage
-        XCTAssertEqual(made.last?.0, "claudeCode:opus", "A removed model falls back to the first")
     }
 
     func testALocalServerReplyStreams() async throws {

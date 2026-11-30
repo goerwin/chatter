@@ -18,7 +18,7 @@ enum ModelSource: String, CaseIterable, Sendable {
 }
 
 /// How hard a model thinks before it answers.
-enum Effort: String, CaseIterable, Sendable {
+enum Effort: String, CaseIterable, Codable, Sendable {
     case low, medium, high, xhigh, max
 
     var title: String {
@@ -55,4 +55,22 @@ struct ModelEntry: Equatable, Hashable, Sendable {
 
     /// Identifies the entry across launches.
     var key: String { "\(source.rawValue):\(id)" }
+}
+
+/// The model and effort a chat uses. Each chat keeps its own.
+struct ModelSelection: Equatable, Codable, Sendable {
+    /// A `ModelEntry.key`. Missing or removed: the first model in the picker.
+    var key: String?
+    /// Nil: the model's default effort.
+    var effort: Effort?
+
+    /// The model this selection uses among `models`.
+    func entry(in models: [ModelEntry]) -> ModelEntry? {
+        models.first { $0.key == key } ?? models.first
+    }
+
+    /// The effort the next reply uses with `entry`.
+    func effort(for entry: ModelEntry) -> Effort? {
+        entry.source.supportsEffort ? effort ?? entry.effort : nil
+    }
 }

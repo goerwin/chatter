@@ -8,7 +8,6 @@ private let composerFade: CGFloat = 28
 struct ConversationView: View {
     let model: ChatsModel
     let models: [ModelEntry]
-    let choice: ModelChoice
     let onManageModels: () -> Void
 
     var body: some View {
@@ -25,7 +24,7 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(model: model, models: models, choice: choice, onManageModels: onManageModels)
+            Composer(model: model, models: models, onManageModels: onManageModels)
                 .background(alignment: .top) {
                     // Messages fade into the background above the composer and never show around it.
                     VStack(spacing: 0) {
@@ -68,7 +67,7 @@ private struct MessageList: View {
                     let isFocused = keyboardMessageID == message.id
                     MessageView(
                         message: message,
-                        preparationMessage: model.preparationMessage,
+                        preparationMessage: model.preparationMessage(for: chat),
                         isKeyboardFocused: isFocused,
                         focusedAction: isFocused ? keyboardAction.flatMap { MessageAction.all(for: message)[safe: $0] } : nil,
                         activation: isFocused ? activation : nil,
@@ -166,7 +165,6 @@ private struct MessageList: View {
 private struct Composer: View {
     @Bindable var model: ChatsModel
     let models: [ModelEntry]
-    let choice: ModelChoice
     let onManageModels: () -> Void
 
     var body: some View {
@@ -187,9 +185,9 @@ private struct Composer: View {
                     }
                 }
             HStack(spacing: 4) {
-                ModelPicker(models: models, choice: choice, onManage: onManageModels)
-                if let entry = choice.selected(in: models), entry.source.supportsEffort {
-                    EffortPicker(entry: entry, choice: choice)
+                ModelPicker(models: models, selection: $model.selection, onManage: onManageModels)
+                if let entry = model.selection.entry(in: models), entry.source.supportsEffort {
+                    EffortPicker(entry: entry, selection: $model.selection)
                 }
                 Spacer(minLength: 0)
                 sendButton

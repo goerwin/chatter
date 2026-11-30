@@ -16,7 +16,6 @@ enum Main {
 }
 
 struct ChatterApp: App {
-    @State private var choice: ModelChoice
     @State private var chats: ChatsModel
     @State private var settings: SettingsStore
     private let secrets: any SecretStore = KeychainSecretStore()
@@ -27,14 +26,12 @@ struct ChatterApp: App {
         _ = FocusCycle.installTabKeys()
         let choice = ModelChoice()
         let settings = SettingsStore()
-        _choice = State(initialValue: choice)
         _settings = State(initialValue: settings)
-        let provider = SelectedModelProvider(
-            choice: choice,
-            models: { settings.config.models },
-            makeProvider: SelectedModelProvider.providers(secrets: secrets, localServerURL: { settings.config.localServerURL })
-        )
-        let chats = ChatsModel(storage: FileChatStorage.default, provider: provider)
+        let make = ModelRouter.providers(secrets: secrets, localServerURL: { settings.config.localServerURL })
+        let chats = ChatsModel(storage: FileChatStorage.default, lastSelection: choice.last) { selection in
+            ModelRouter.provider(for: selection, models: settings.config.models, make: make)
+        }
+        chats.onSelectionChange = { choice.last = $0 }
         _chats = State(initialValue: chats)
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { chats.persist() }
@@ -43,7 +40,7 @@ struct ChatterApp: App {
 
     var body: some Scene {
         Window("Chatter", id: Self.windowID) {
-            ChatsView(model: chats, choice: choice, settings: settings)
+            ChatsView(model: chats, settings: settings)
         }
         .defaultSize(width: 1000, height: 700)
 

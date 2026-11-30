@@ -9,6 +9,8 @@ struct Chat: Codable, Equatable, Identifiable, Sendable {
     var draft = ""
     /// A name you gave the chat. Nil: the first line of its first message.
     var name: String?
+    /// The chat's model and effort. Nil: the one you used last.
+    var model: ModelSelection?
 
     init(createdAt: Date = .now) {
         id = UUID()

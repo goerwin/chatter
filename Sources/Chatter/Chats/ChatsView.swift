@@ -2,12 +2,11 @@ import SwiftUI
 
 struct ChatsView: View {
     let model: ChatsModel
-    let choice: ModelChoice
     let settings: SettingsStore
     @Environment(\.openSettings) private var openSettings
 
     private func conversation() -> ConversationView {
-        ConversationView(model: model, models: settings.config.models, choice: choice) {
+        ConversationView(model: model, models: settings.config.models) {
             settings.selectedTab = .models
             openSettings()
         }

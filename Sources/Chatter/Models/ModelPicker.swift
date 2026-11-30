@@ -7,7 +7,7 @@ struct ModelPicker: NSViewRepresentable {
     static let identifier = NSUserInterfaceItemIdentifier("modelPicker")
 
     let models: [ModelEntry]
-    let choice: ModelChoice
+    @Binding var selection: ModelSelection
     let onManage: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -20,9 +20,9 @@ struct ModelPicker: NSViewRepresentable {
 
     func updateNSView(_ button: ComposerPopUpButton, context: Context) {
         let coordinator = context.coordinator
-        coordinator.choice = choice
+        coordinator.select = { key in selection.key = key }
         coordinator.onManage = onManage
-        let selected = choice.selected(in: models)
+        let selected = selection.entry(in: models)
         let state = models.map(\.key) + [selected?.key ?? ""]
         if coordinator.builtFor != state {
             coordinator.builtFor = state
@@ -54,11 +54,11 @@ struct ModelPicker: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject {
-        var choice: ModelChoice?
+        var select: (String?) -> Void = { _ in }
         var onManage: () -> Void = {}
         var builtFor: [String] = []
 
-        @MainActor @objc func choose(_ item: NSMenuItem) { choice?.selectedKey = item.representedObject as? String }
+        @MainActor @objc func choose(_ item: NSMenuItem) { select(item.representedObject as? String) }
         @MainActor @objc func manage() { onManage() }
     }
 }
@@ -68,7 +68,7 @@ struct EffortPicker: NSViewRepresentable {
     static let identifier = NSUserInterfaceItemIdentifier("effortPicker")
 
     let entry: ModelEntry
-    let choice: ModelChoice
+    @Binding var selection: ModelSelection
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -80,10 +80,9 @@ struct EffortPicker: NSViewRepresentable {
 
     func updateNSView(_ button: ComposerPopUpButton, context: Context) {
         let coordinator = context.coordinator
-        coordinator.choice = choice
-        coordinator.entry = entry
-        let current = choice.effort(for: entry)
-        let override = choice.effortOverrides[entry.key]
+        coordinator.select = { effort in selection.effort = effort }
+        let current = selection.effort(for: entry)
+        let override = selection.effort
         let menu = button.menu!
         menu.removeAllItems()
         let title = NSMenuItem(title: current?.title ?? "Effort", action: nil, keyEquivalent: "")
@@ -110,12 +109,10 @@ struct EffortPicker: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject {
-        var choice: ModelChoice?
-        var entry: ModelEntry?
+        var select: (Effort?) -> Void = { _ in }
 
         @MainActor @objc func choose(_ item: NSMenuItem) {
-            guard let entry else { return }
-            choice?.setEffort((item.representedObject as? String).flatMap(Effort.init(rawValue:)), for: entry)
+            select((item.representedObject as? String).flatMap(Effort.init(rawValue:)))
         }
     }
 }
