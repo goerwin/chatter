@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 @testable import Chatter
@@ -278,5 +279,17 @@ final class ChatsModelTests: XCTestCase {
         XCTAssertEqual(storage.chats.last?.name, "Groceries")
         model.rename(second.id, to: " ")
         XCTAssertEqual(model.chats.last?.title, "Other")
+    }
+
+    func testDeletingAsksFirstWithCommandDToDeleteAndReturnToCancel() {
+        let alert = DeleteConfirmation.alert(for: "Plan the trip")
+        XCTAssertEqual(alert.messageText, "Delete \u{201C}Plan the trip\u{201D}?")
+        let delete = alert.buttons[0], cancel = alert.buttons[1]
+        XCTAssertEqual(delete.title, "Delete")
+        XCTAssertTrue(delete.hasDestructiveAction)
+        XCTAssertEqual(delete.keyEquivalent, "d")
+        XCTAssertEqual(delete.keyEquivalentModifierMask, .command)
+        XCTAssertEqual(cancel.title, "Cancel")
+        XCTAssertEqual(cancel.keyEquivalent, "\r")
     }
 }

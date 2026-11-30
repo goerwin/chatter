@@ -81,8 +81,12 @@ final class SelectableTextView: NSTextView {
         ))
     }
 
+    /// Where the pointer is over this text, from its mouse events; nil when it's elsewhere.
+    private var hoverPoint: NSPoint?
+
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        hoverPoint = point
         showCodeButton(at: point)
         // The text view would switch to the text cursor here, over the button too.
         if codeButtons.contains(where: { !$0.isHidden && $0.frame.contains(point) }) {
@@ -112,16 +116,18 @@ final class SelectableTextView: NSTextView {
 
     /// The code block whose copy button has keyboard focus, shown with a focus ring.
     var focusedCodeBlock: Int? {
-        didSet { if focusedCodeBlock != oldValue { showCodeButton(at: nil) } }
+        didSet { if focusedCodeBlock != oldValue { showCodeButton(at: hoverPoint) } }
     }
 
     override func mouseEntered(with event: NSEvent) {
         super.mouseEntered(with: event)
-        showCodeButton(at: convert(event.locationInWindow, from: nil))
+        hoverPoint = convert(event.locationInWindow, from: nil)
+        showCodeButton(at: hoverPoint)
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
+        hoverPoint = nil
         showCodeButton(at: nil)
     }
 
@@ -156,7 +162,7 @@ final class SelectableTextView: NSTextView {
             button.code = (storage.string as NSString).substring(with: block.range).trimmingCharacters(in: .newlines)
             button.pasteboard = pasteboard
         }
-        showCodeButton(at: window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) })
+        showCodeButton(at: hoverPoint)
     }
 
     func measuredSize(width: CGFloat) -> NSSize {

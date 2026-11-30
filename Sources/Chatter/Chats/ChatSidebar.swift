@@ -1,15 +1,18 @@
+import AppKit
 import SwiftUI
 
 struct ChatSidebar: View {
     @Bindable var model: ChatsModel
     /// The chat being renamed in place.
     @State private var renamingID: Chat.ID?
+    @State private var hoveredID: Chat.ID?
 
     var body: some View {
         List(selection: $model.selectedChatID) {
             ForEach(model.chats) { chat in
                 ChatRow(
                     chat: chat,
+                    isHovered: hoveredID == chat.id,
                     isReplying: model.generatingChatID == chat.id,
                     isRenaming: renamingID == chat.id,
                     onRename: { name in
@@ -17,18 +20,28 @@ struct ChatSidebar: View {
                         renamingID = nil
                     },
                     onStartRename: { renamingID = chat.id },
-                    onDelete: { model.delete(chat.id) }
+                    onDelete: { confirmDelete(chat) }
                 )
                 .tag(chat.id)
+                .listRowBackground(
+                    // Hover matches the selection's shape: the full row, inset like it.
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(hoveredID == chat.id && renamingID != chat.id ? Palette.surface : .clear)
+                        .padding(.horizontal, 10)
+                )
+                .onHover { hovering in
+                    if hovering { hoveredID = chat.id } else if hoveredID == chat.id { hoveredID = nil }
+                }
                 .contextMenu {
                     Button("Rename…", systemImage: "pencil") { renamingID = chat.id }
                     Divider()
-                    Button("Delete", systemImage: "trash", role: .destructive) { model.delete(chat.id) }
+                    Button("Delete…", systemImage: "trash", role: .destructive) { confirmDelete(chat) }
                 }
             }
         }
+        .background(RowSpacing(height: 6))
         .onDeleteCommand {
-            if let id = model.selectedChatID { model.delete(id) }
+            if let chat = model.selectedChat { confirmDelete(chat) }
         }
         .overlay {
             if model.chats.isEmpty {
@@ -53,17 +66,46 @@ struct ChatSidebar: View {
     }
 }
 
+extension ChatSidebar {
+    /// Asks before deleting, like Finder: ⌘D deletes, and Return or Escape cancels.
+    private func confirmDelete(_ chat: Chat) {
+        let alert = DeleteConfirmation.alert(for: chat.title)
+        guard let window = NSApp.keyWindow else { return }
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn { model.delete(chat.id) }
+        }
+    }
+}
+
+enum DeleteConfirmation {
+    @MainActor
+    static func alert(for title: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Delete \u{201C}\(title)\u{201D}?"
+        alert.informativeText = "This chat will be deleted immediately. You can't undo this action."
+        let delete = alert.addButton(withTitle: "Delete")
+        delete.hasDestructiveAction = true
+        delete.keyEquivalent = "d"
+        delete.keyEquivalentModifierMask = .command
+        let cancel = alert.addButton(withTitle: "Cancel")
+        // Return cancels too, so a stray Return never deletes.
+        cancel.keyEquivalent = "\r"
+        return alert
+    }
+}
+
 /// One chat in the sidebar: a hover background, the full title as a tooltip when it's cut
 /// off, a delete button on hover, and renaming in place.
 private struct ChatRow: View {
     let chat: Chat
+    let isHovered: Bool
     let isReplying: Bool
     let isRenaming: Bool
     /// The new name, or nil to cancel.
     let onRename: (String?) -> Void
     let onStartRename: () -> Void
     let onDelete: () -> Void
-    @State private var isHovered = false
     @State private var isTruncated = false
     @State private var newName = ""
     @FocusState private var isEditing: Bool
@@ -105,11 +147,8 @@ private struct ChatRow: View {
             }
         }
         .frame(minHeight: 22)
-        .padding(.horizontal, 4)
-        .background(isHovered && !isRenaming ? Palette.surface : .clear, in: .rect(cornerRadius: 6))
-        .padding(.horizontal, -4)
+        .padding(.vertical, 5)
         .contentShape(.rect)
-        .onHover { isHovered = $0 }
         .accessibilityAction(named: "Rename", onStartRename)
         .accessibilityAction(named: "Delete", onDelete)
     }
@@ -131,5 +170,21 @@ private struct SidebarIconButtonStyle: ButtonStyle {
             .background(Color.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.09 : 0), in: .rect(cornerRadius: 6))
             .contentShape(.rect(cornerRadius: 6))
             .onHover { isHovered = $0 }
+    }
+}
+
+/// Space between the sidebar's rows, so the selection and hover highlights don't touch.
+/// The list is a table underneath; SwiftUI has no setting for this.
+private struct RowSpacing: NSViewRepresentable {
+    let height: CGFloat
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        DispatchQueue.main.async { [weak view] in
+            guard let table = view?.window?.contentView?.firstDescendant(where: { $0 is NSTableView }) as? NSTableView,
+                  table.intercellSpacing.height != height else { return }
+            table.intercellSpacing = NSSize(width: table.intercellSpacing.width, height: height)
+        }
     }
 }
