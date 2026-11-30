@@ -161,7 +161,7 @@ private struct ActionButton: View {
             Image(systemName: done ? "checkmark" : systemImage)
                 .font(.system(size: 12, weight: .medium))
         }
-        .buttonStyle(IconButtonStyle(isDone: done))
+        .buttonStyle(IconButtonStyle(size: Self.size, cornerRadius: 7, isDone: done))
         .focusOutline(isKeyboardFocused, cornerRadius: 8)
         .pointerStyle(.link)
         .help(done ? "Copied" : title)
@@ -177,23 +177,6 @@ private struct ActionButton: View {
             try? await Task.sleep(for: .seconds(1.2))
             done = false
         }
-    }
-}
-
-private struct IconButtonStyle: ButtonStyle {
-    let isDone: Bool
-    @State private var isHovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(isHovered ? .primary : .secondary))
-            .frame(width: ActionButton.size, height: ActionButton.size)
-            .background(
-                Color.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.09 : 0),
-                in: .rect(cornerRadius: 7)
-            )
-            .contentShape(.rect(cornerRadius: 7))
-            .onHover { isHovered = $0 }
     }
 }
 

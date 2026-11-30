@@ -148,7 +148,8 @@ private struct ChatRow: View {
             if isHovered && !isRenaming {
                 Button("Delete Chat", systemImage: "trash", action: onDelete)
                     .labelStyle(.iconOnly)
-                    .buttonStyle(SidebarIconButtonStyle())
+                    .buttonStyle(IconButtonStyle(size: 22, cornerRadius: 6))
+                    .font(.system(size: 11, weight: .medium))
                     .pointerStyle(.link)
                     .help("Delete Chat")
             }
@@ -161,19 +162,5 @@ private struct ChatRow: View {
     /// How wide the title is on one line, to know when it's cut off.
     private static func width(of title: String) -> CGFloat {
         (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
-    }
-}
-
-private struct SidebarIconButtonStyle: ButtonStyle {
-    @State private var isHovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(isHovered ? .primary : .secondary)
-            .frame(width: 22, height: 22)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.09 : 0), in: .rect(cornerRadius: 6))
-            .contentShape(.rect(cornerRadius: 6))
-            .onHover { isHovered = $0 }
     }
 }
