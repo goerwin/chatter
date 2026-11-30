@@ -55,9 +55,9 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.menu)
                 .disabled(defaultModelEntry.map { !$0.source.supportsEffort } ?? false)
             } header: {
-                Text("Chats from Other Apps")
+                Text("Command Line")
             } footer: {
-                Text("Used when another app, like an Alfred workflow, starts a chat with Chatter send and doesn't choose a model.")
+                Text("Used by Chatter send when it doesn't pass --model or --effort.")
                     .foregroundStyle(.secondary)
             }
 

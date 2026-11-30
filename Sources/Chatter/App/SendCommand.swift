@@ -1,6 +1,6 @@
 import AppKit
 
-/// `Chatter send`: sends a message to Chatter from another app, like an Alfred workflow.
+/// `Chatter send`: sends a message to Chatter from the command line.
 /// It hands the message to the app as a small file that macOS opens with Chatter, which
 /// starts Chatter if needed.
 enum SendCommand {

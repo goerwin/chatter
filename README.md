@@ -17,7 +17,7 @@ Requires macOS 26 or later. Apple Intelligence requires a supported Mac with App
 - **Copy:** hover a message for Copy (readable text) and, on replies, Copy Markdown. Hover a code block to copy just its code. ⌘C with no text selected copies the last reply, and ⌘⇧C its Markdown.
 - **Keyboard:** Tab and Shift+Tab move between the message box, the model and effort pickers, the messages and the chat list. In the messages, Up and Down move between messages, Page Up and Page Down move a screenful, and Home and End go to the first and last. Tab steps into the focused message's buttons (Copy, Copy Markdown, each code block's copy), and Return or Space presses one. C copies the focused message and Shift+C its Markdown.
 - **Models:** choose which models appear in the picker, and how hard Claude thinks. See [Models](#models).
-- **From other apps:** see [Send from other apps](#send-from-other-apps).
+- **Command line:** send messages with `Chatter send`. See [Command line](#command-line).
 - **Updates:** use **Chatter > Check for Updates...**.
 
 ## Settings
@@ -39,8 +39,8 @@ Command+, opens Settings: **General** (layout and accent color), **Models** (sou
 | `accentColor` | the system accent | `"#7c83ff"`, or `{ "light": "#4f56d9", "dark": "#7c83ff" }` | The color of your messages, the send button and other highlights. |
 | `instructions` | none | text | Instructions for every chat, sent to every model, like "Keep answers short". Edit them in Settings › General. |
 | `models` | none | `[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]` | The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `anthropicAPI`, `appleIntelligence` or `localServer`; `name` and `effort` (`low` to `max`, Claude only) are optional. |
-| `defaultModel` | the one you used last | a model from `models`, as `"source:id"`, like `"claudeCode:haiku"` | The model for chats that other apps start (`Chatter send`) without `--model`. Set it in Settings › General. |
-| `defaultEffort` | the model's own | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | The effort for those chats, for Claude models. Set it in Settings › General. |
+| `defaultModel` | the one you used last | a model from `models`, as `"source:id"`, like `"claudeCode:haiku"` | The model `Chatter send` uses without `--model`. Set it in Settings › General. |
+| `defaultEffort` | the model's own | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | The effort `Chatter send` uses without `--effort`, for Claude models. Set it in Settings › General. |
 | `localServerURL` | `"http://localhost:11434"` (Ollama) | a web address | Where your local server listens. LM Studio uses `http://localhost:1234`. |
 | `shortcuts` | none | `{ "Command": "keys" }` | Changes a command's shortcut, and `""` removes it. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts). |
 <!-- settings:end -->
@@ -68,9 +68,9 @@ Change these in Settings > Shortcuts, or with the `shortcuts` setting by the com
 | View: Toggle Sidebar | `cmd+b` | Shows or hides the chat list. |
 <!-- shortcuts:end -->
 
-## Send from other apps
+## Command line
 
-Scripts and launchers, like an Alfred workflow, can send a message:
+`Chatter send` sends a message from a terminal or a script:
 
 ```sh
 /Applications/Chatter.app/Contents/MacOS/Chatter send --chat "Fix Grammar" --replace \

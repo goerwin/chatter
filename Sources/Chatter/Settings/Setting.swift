@@ -60,7 +60,7 @@ extension Config {
         },
         Setting(
             key: "defaultModel", defaultValue: "the one you used last", values: #"a model from `models`, as `"source:id"`, like `"claudeCode:haiku"`"#,
-            summary: "The model for chats that other apps start (`Chatter send`) without `--model`. Set it in Settings › General."
+            summary: "The model `Chatter send` uses without `--model`. Set it in Settings › General."
         ) { value, config throws(ConfigError) in
             let key = try Config.string(value, "defaultModel")
             guard let source = key.split(separator: ":", maxSplits: 1).first.flatMap({ ModelSource(rawValue: String($0)) }),
@@ -71,7 +71,7 @@ extension Config {
         },
         Setting(
             key: "defaultEffort", defaultValue: "the model's own", values: "`\"low\"`, `\"medium\"`, `\"high\"`, `\"xhigh\"`, `\"max\"`",
-            summary: "The effort for those chats, for Claude models. Set it in Settings › General."
+            summary: "The effort `Chatter send` uses without `--effort`, for Claude models. Set it in Settings › General."
         ) { value, config throws(ConfigError) in
             guard let effort = Effort(rawValue: try Config.string(value, "defaultEffort")) else {
                 throw ConfigError(message: "\"defaultEffort\" must be one of \(Effort.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
