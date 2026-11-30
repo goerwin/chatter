@@ -11,6 +11,7 @@ struct ComposerInput: NSViewRepresentable {
     var maximumLines = 10
     let onSubmit: () -> Void
 
+    static let identifier = NSUserInterfaceItemIdentifier("composer")
     private static let style = ReadingTextStyle.body
     private static let inset = NSSize(width: 4, height: 6)
 
@@ -34,6 +35,7 @@ struct ComposerInput: NSViewRepresentable {
         view.isAutomaticDashSubstitutionEnabled = false
         view.autoresizingMask = [.width]
         view.setAccessibilityLabel("Message")
+        view.identifier = Self.identifier
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder

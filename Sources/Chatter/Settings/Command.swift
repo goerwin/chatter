@@ -1,7 +1,7 @@
 /// A menu command with a shortcut the config file can change. This is the only list of
 /// them, so the menus, the config's checks and the README's table (`make docs`) agree.
 enum Command: CaseIterable, Sendable {
-    case newChat, previousChat, nextChat, sendNow
+    case newChat, previousChat, nextChat, sendNow, moveFocus
 
     /// The name the config file uses: "Menu: Item".
     var title: String { "\(menu): \(name)" }
@@ -10,6 +10,7 @@ enum Command: CaseIterable, Sendable {
         switch self {
         case .newChat: "File"
         case .previousChat, .nextChat, .sendNow: "Chat"
+        case .moveFocus: "View"
         }
     }
 
@@ -19,6 +20,7 @@ enum Command: CaseIterable, Sendable {
         case .previousChat: "Previous Chat"
         case .nextChat: "Next Chat"
         case .sendNow: "Send Now"
+        case .moveFocus: "Move Focus"
         }
     }
 
@@ -28,6 +30,7 @@ enum Command: CaseIterable, Sendable {
         case .previousChat: "Selects the chat above in the sidebar."
         case .nextChat: "Selects the chat below in the sidebar."
         case .sendNow: "Stops the reply being written and sends your message right away."
+        case .moveFocus: "Moves the keyboard between the message box, the model picker and the chat list."
         }
     }
 
@@ -37,6 +40,7 @@ enum Command: CaseIterable, Sendable {
         case .previousChat: Shortcut(key: "h", modifiers: [.option])
         case .nextChat: Shortcut(key: "l", modifiers: [.option])
         case .sendNow: Shortcut(key: "\r", modifiers: [.command])
+        case .moveFocus: Shortcut(key: "\t", modifiers: [.option])
         }
     }
 
