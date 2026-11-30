@@ -15,7 +15,9 @@ struct MessageView: View {
         content
             .overlay {
                 if isKeyboardFocused {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2).padding(-6)
+                    // Tall enough at the top to hold the copy buttons inside.
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2)
+                        .padding(.horizontal, -8).padding(.bottom, -8).padding(.top, -32)
                 }
             }
             .onHover { isHovered = $0 }
@@ -73,7 +75,8 @@ struct MessageView: View {
                     }
                 }
             }
-            .offset(x: 6, y: -14)
+            // In the gap above the message, so they never cover its text.
+            .offset(y: -28)
             .transition(.opacity)
         }
     }
@@ -132,7 +135,7 @@ private struct CopyButton: View {
             }
             .font(.system(size: 11.5, weight: .semibold))
             .padding(.horizontal, 7)
-            .frame(height: 24)
+            .frame(height: 22)
             .background(Palette.conversation, in: .rect(cornerRadius: 7))
             .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.border) }
             .contentShape(.rect(cornerRadius: 7))

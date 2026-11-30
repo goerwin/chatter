@@ -84,4 +84,20 @@ final class ResponseMarkdownTests: XCTestCase {
         await settle(window)
         XCTAssertTrue(text.string.contains("let value = 1"))
     }
+
+    func testNumberedItemsLineUpAndInlineCodeIsAChip() throws {
+        let text = SelectableTextView(style: .body)
+        text.update("1. Heat water\n2. Steep for `2` minutes\n10. Taste", rendersMarkdown: true)
+        _ = text.measuredSize(width: 400)
+        let layout = try XCTUnwrap(text.layoutManager)
+        func x(of word: String) -> CGFloat {
+            let range = (text.string as NSString).range(of: word)
+            return layout.location(forGlyphAt: layout.glyphIndexForCharacter(at: range.location)).x
+        }
+        XCTAssertEqual(x(of: "Heat"), x(of: "Steep"), accuracy: 0.5)
+        XCTAssertEqual(x(of: "Heat"), x(of: "Taste"), accuracy: 0.5)
+        let code = (text.string as NSString).range(of: "2 minutes").location
+        XCTAssertNotNil(text.textStorage?.attribute(.inlineCode, at: code, effectiveRange: nil))
+        XCTAssertNil(text.textStorage?.attribute(.backgroundColor, at: code, effectiveRange: nil))
+    }
 }

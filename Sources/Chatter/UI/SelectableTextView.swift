@@ -8,7 +8,7 @@ final class SelectableTextView: NSTextView {
     init(style: ReadingTextStyle) {
         readingStyle = style
         let storage = NSTextStorage()
-        let layout = NSLayoutManager()
+        let layout = RoundedCodeLayoutManager()
         let container = NSTextContainer(containerSize: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         storage.addLayoutManager(layout)
         layout.addTextContainer(container)

@@ -1,6 +1,8 @@
 import AppKit
 
 enum ResponseMarkdown {
+    static let codeChipMargin: CGFloat = 4
+
     static func render(_ source: String, style: ReadingTextStyle) -> NSAttributedString {
         let base: [NSAttributedString.Key: Any] = [
             .font: style.font, .foregroundColor: NSColor.labelColor, .paragraphStyle: style.paragraphStyle,
@@ -76,9 +78,10 @@ enum ResponseMarkdown {
             if listDepth > 0 {
                 let indentation = CGFloat(listDepth - 1) * 18
                 let marker = ordered ? "\(ordinal ?? 1)." : "•"
-                let markerWidth = (marker as NSString).size(withAttributes: [.font: font]).width + 8
+                // One width for every marker in a list (room for "88."), so the text lines up.
+                let markerWidth = ("88." as NSString).size(withAttributes: [.font: font]).width + 4
                 paragraph.firstLineHeadIndent += indentation
-                paragraph.headIndent += indentation + max(18, markerWidth)
+                paragraph.headIndent += indentation + (ordered ? markerWidth : 18)
                 paragraph.tabStops = [NSTextTab(textAlignment: .left, location: paragraph.headIndent)]
                 let sameItem = previous?.components.contains { $0.identity == itemID } == true
                 if sameItem {
@@ -104,7 +107,7 @@ enum ResponseMarkdown {
                 let traits = run.inlinePresentationIntent ?? []
                 if traits.contains(.code), !isCode {
                     runFont = .monospacedSystemFont(ofSize: style.fontSize - 1, weight: .regular)
-                    inline[.backgroundColor] = NSColor.quaternaryLabelColor
+                    inline[.inlineCode] = true
                 }
                 if traits.contains(.stronglyEmphasized) { runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .boldFontMask) }
                 if traits.contains(.emphasized) { runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .italicFontMask) }
@@ -112,7 +115,13 @@ enum ResponseMarkdown {
                 if let link = run.link { inline[.link] = link }
                 inline[.font] = runFont
                 let text = traits.contains(.softBreak) ? "\n" : String(parsed[run.range].characters)
+                let start = result.length
                 result.append(NSAttributedString(string: text, attributes: inline))
+                if inline[.inlineCode] != nil, !text.isEmpty {
+                    // Room for the chip's rounded edges on both sides, so nearby spaces stay visible.
+                    if start > 0 { result.addAttribute(.kern, value: Self.codeChipMargin, range: NSRange(location: start - 1, length: 1)) }
+                    result.addAttribute(.kern, value: Self.codeChipMargin, range: NSRange(location: result.length - 1, length: 1))
+                }
             }
             previous = intent
         }
