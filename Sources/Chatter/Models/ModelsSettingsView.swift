@@ -30,7 +30,7 @@ struct ModelsSettingsView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: 190)
+            .frame(width: 230)
             Divider()
             SourceModelsView(source: source, settings: settings, secrets: secrets) { selected = ModelSource.claudeCode.id }
                 .id(source)

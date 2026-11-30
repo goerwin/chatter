@@ -44,6 +44,18 @@ final class AccountSettingsTests: XCTestCase {
         XCTAssertFalse(saved.contains("gateway.example.com"), "The base URL is for this Mac only")
     }
 
+    func testAnAPIAccountNeedsAKeyToBeAdded() async throws {
+        let settings = SettingsStore(fileURL: file, machine: machine)
+        let window = makeWindow(AddAccountSheet(settings: settings, secrets: secrets) { _ in })
+        defer { window.close() }
+        await settle(window)
+        try await type("Work", into: field("Work", in: window.contentView!), in: window)
+        window.makeFirstResponder(nil)
+        await pressKey("\r", code: 36, in: window)
+        await settle(window)
+        XCTAssertEqual(settings.config.accounts, [], "The key says Required, so Add waits for it")
+    }
+
     func testDeletingAnAccountRemovesItsModelsAndKey() throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"""

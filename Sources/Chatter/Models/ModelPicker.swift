@@ -88,7 +88,7 @@ struct EffortPicker: NSViewRepresentable {
         let override = selection.effort
         let menu = button.menu!
         menu.removeAllItems()
-        let title = NSMenuItem(title: current?.title ?? "Effort", action: nil, keyEquivalent: "")
+        let title = NSMenuItem(title: current?.title ?? "Default", action: nil, keyEquivalent: "")
         title.image = NSImage(systemSymbolName: current?.symbol ?? "gauge.with.dots.needle.33percent", accessibilityDescription: nil)
         menu.addItem(title)
         let defaultItem = NSMenuItem(title: "Default" + (entry.effort.map { " (\($0.title))" } ?? ""), action: #selector(Coordinator.choose(_:)), keyEquivalent: "")

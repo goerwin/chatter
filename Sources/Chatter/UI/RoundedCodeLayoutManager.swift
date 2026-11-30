@@ -8,6 +8,8 @@ extension NSAttributedString.Key {
     static let codeBlock = NSAttributedString.Key("chatter.codeBlock")
     /// A code block's language tag, like "ts" (empty when it has none).
     static let codeLanguage = NSAttributedString.Key("chatter.codeLanguage")
+    /// A block quote, by its Markdown identity. Drawn with a bar on its left.
+    static let blockQuote = NSAttributedString.Key("chatter.blockQuote")
 }
 
 final class RoundedCodeLayoutManager: NSLayoutManager {
@@ -42,6 +44,15 @@ final class RoundedCodeLayoutManager: NSLayoutManager {
         for block in codeBlocks() {
             Self.blockColor.setFill()
             NSBezierPath(roundedRect: block.rect.offsetBy(dx: origin.x, dy: origin.y), xRadius: 8, yRadius: 8).fill()
+        }
+        storage.enumerateAttribute(.blockQuote, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            let glyphs = glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            guard value != nil, glyphs.length > 0 else { return }
+            let first = lineFragmentUsedRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+            let last = lineFragmentUsedRect(forGlyphAt: NSMaxRange(glyphs) - 1, effectiveRange: nil)
+            NSColor.tertiaryLabelColor.setFill()
+            let bar = NSRect(x: origin.x, y: first.minY + origin.y, width: 3, height: last.maxY - first.minY)
+            NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
         }
         let characters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
         storage.enumerateAttribute(.inlineCode, in: characters) { value, range, _ in

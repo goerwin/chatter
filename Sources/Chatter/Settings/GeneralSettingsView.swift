@@ -51,7 +51,7 @@ struct GeneralSettingsView: View {
                     get: { settings.config.defaultEffort },
                     set: { effort in save { $0["defaultEffort"] = effort?.rawValue } }
                 )) {
-                    Text("Model's default").tag(Effort?.none)
+                    Text("Default").tag(Effort?.none)
                     ForEach(Effort.allCases, id: \.self) { Text($0.title).tag(Effort?.some($0)) }
                 }
                 .pickerStyle(.menu)

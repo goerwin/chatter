@@ -12,21 +12,24 @@ struct AccountSection: View {
     @State private var name = ""
     @State private var address = ""
     @State private var apiKey = ""
+    @FocusState private var focusedField: Field?
+
+    private enum Field { case name, address }
 
     var body: some View {
         Section {
+            LabeledContent("Type", value: account.kind.title)
+            // Name and Base URL save on Return, or when you leave the field.
             TextField("Name", text: $name)
-                .onSubmit { save { $0["name"] = name.trimmingCharacters(in: .whitespaces) } }
+                .focused($focusedField, equals: .name)
+                .onSubmit(saveName)
+            TextField("Base URL", text: $address, prompt: Text(account.kind.defaultBaseURL.absoluteString))
+                .focused($focusedField, equals: .address)
+                .onSubmit(saveAddress)
             HStack {
-                TextField("Base URL", text: $address, prompt: Text(account.kind.defaultBaseURL.absoluteString))
-                    .onSubmit(saveAddress)
-                Button("Connect", action: saveAddress)
-            }
-            SecureField("API key", text: $apiKey, prompt: Text(hasKey ? "Saved in the Keychain" : keyPrompt))
-            HStack {
-                Spacer()
-                if hasKey { Button("Remove Key", role: .destructive) { saveKey(nil) } }
-                Button("Save Key") { saveKey(apiKey) }
+                SecureField("API key", text: $apiKey, prompt: Text(hasKey ? "Saved in the Keychain" : keyPrompt))
+                if hasKey { Button("Remove", role: .destructive) { saveKey(nil) } }
+                Button("Save") { saveKey(apiKey) }
                     .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             if account.kind == .anthropic {
@@ -38,13 +41,17 @@ struct AccountSection: View {
                 }
             }
         } header: {
-            Text(settings.machine.isOn(.account(account)) ? account.kind.title : "\(account.kind.title) - Off on this Mac")
+            Text(settings.machine.isOn(.account(account)) ? account.name : "\(account.name) - Off on this Mac")
         } footer: {
             Text(footer).foregroundStyle(.secondary)
         }
         .onAppear {
             name = account.name
             address = account.baseURL?.absoluteString ?? ""
+        }
+        .onChange(of: focusedField) { left, _ in
+            if left == .name { saveName() }
+            if left == .address { saveAddress() }
         }
     }
 
@@ -57,21 +64,29 @@ struct AccountSection: View {
     }
 
     private var footer: String {
-        let address = "Leave Base URL empty for \(account.kind.defaultBaseURL.absoluteString). The base URL and key are for this Mac only, never in the settings file."
-        return switch account.kind {
-        case .anthropic: "Claude through the Anthropic API, or a gateway that serves it. Gateways often want the key as Authorization: Bearer. \(address)"
-        case .openai: "OpenAI's Responses API, or a gateway that serves it. \(address)"
-        case .openaiCompatible: "Ollama (port 11434), LM Studio (port 1234), or any server with OpenAI's Chat Completions API. \(address)"
+        let kind = switch account.kind {
+        case .anthropic: "The Anthropic API or a gateway that serves it. Gateways often want the key as Bearer."
+        case .openai: "OpenAI's Responses API or a gateway that serves it."
+        case .openaiCompatible: "Ollama (port 11434), LM Studio (port 1234) or any Chat Completions server."
         }
+        return kind + " Base URL and key are for this Mac only."
+    }
+
+    private func saveName() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard trimmed != account.name else { return }
+        save { $0["name"] = trimmed }
     }
 
     private func saveAddress() {
         let text = address.trimmingCharacters(in: .whitespaces)
-        guard text.isEmpty || Account.baseURL(from: text) != nil else {
+        let url = Account.baseURL(from: text)
+        guard text.isEmpty || url != nil else {
             onError("The base URL must be a web address, like \(account.kind.defaultBaseURL.absoluteString).")
             return
         }
-        settings.machine.setBaseURL(Account.baseURL(from: text), forAccount: account.id)
+        guard url != account.baseURL else { return }
+        settings.machine.setBaseURL(url, forAccount: account.id)
     }
 
     private func saveKey(_ key: String?) {
@@ -204,11 +219,17 @@ struct AddAccountSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Add", action: add)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!canAdd)
             }
         }
         .padding(20)
         .frame(width: 460)
+    }
+
+    /// A name, and a key unless local servers, which take none.
+    private var canAdd: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && (kind == .openaiCompatible || !apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
     private func add() {

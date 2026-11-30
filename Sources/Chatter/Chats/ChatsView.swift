@@ -28,7 +28,7 @@ struct ChatsView: View {
         NavigationSplitView(columnVisibility: sidebar) {
             ChatSidebar(model: model)
                 .toolbar(removing: .sidebarToggle)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 380)
         } detail: {
             switch settings.config.layout {
             case .studio:
@@ -64,7 +64,7 @@ struct ChatsView: View {
         .accentStyle(settings.config)
         .frame(minWidth: 640, minHeight: 420)
         .alert("Settings weren't applied", isPresented: .constant(settings.error != nil)) {
-            Button("Open Settings") {
+            Button("Open Settings File") {
                 settings.dismissError()
                 settings.open()
             }

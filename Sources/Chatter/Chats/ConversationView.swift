@@ -245,8 +245,7 @@ private struct QueuedMessageRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("Queued")
-                .font(.caption2.weight(.semibold))
-                .textCase(.uppercase)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
             Text(verbatim: text)
                 .lineLimit(1)
@@ -256,6 +255,7 @@ private struct QueuedMessageRow: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .controlSize(.small)
+                .foregroundStyle(.secondary)
         }
         .font(.callout)
         .padding(.vertical, 5)

@@ -44,8 +44,9 @@ enum ResponseMarkdown {
                     // Room on the right for the copy button.
                     paragraph.tailIndent = -(codeBlockPadding + 28)
                 case .blockQuote:
-                    paragraph.headIndent += 12
-                    paragraph.firstLineHeadIndent += 12
+                    attributes[.blockQuote] = component.identity
+                    paragraph.headIndent += 14
+                    paragraph.firstLineHeadIndent += 14
                     attributes[.foregroundColor] = NSColor.secondaryLabelColor
                 case .listItem(let value):
                     if ordinal == nil { ordinal = value; itemID = component.identity }
