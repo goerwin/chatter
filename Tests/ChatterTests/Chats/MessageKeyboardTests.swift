@@ -62,6 +62,9 @@ final class MessageKeyboardTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "make test")
         let codeButton = try XCTUnwrap(descendants(of: CodeCopyButton.self, in: window.contentView!).first)
         XCTAssertFalse(codeButton.isHidden, "The focused code button shows")
+        XCTAssertEqual(codeButton.accessibilityLabel(), "Copied", "Space presses the button itself, checkmark included")
+        let label = try XCTUnwrap(descendants(of: ButtonLabel.self, in: window.contentView!).first { !$0.isHidden })
+        XCTAssertEqual(label.text, "Copied")
 
         // Past the last action, Tab leaves for the chat list; Shift+Tab comes back.
         await pressKey("\t", code: 48, in: window)

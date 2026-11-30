@@ -50,6 +50,8 @@ private struct MessageList: View {
     @State private var keyboardMessageID: ChatMessage.ID?
     /// The focused message's action the keyboard is on, if any (Tab inside the message).
     @State private var keyboardAction: Int?
+    /// Changes each time Return or Space presses the focused action.
+    @State private var activation: UUID?
     /// Each message's frame in the content, for Page Up and Page Down.
     @State private var frames: [ChatMessage.ID: CGRect] = [:]
     /// The content you can see, above the composer.
@@ -69,6 +71,7 @@ private struct MessageList: View {
                         preparationMessage: model.preparationMessage,
                         isKeyboardFocused: isFocused,
                         focusedAction: isFocused ? keyboardAction.flatMap { MessageAction.all(for: message)[safe: $0] } : nil,
+                        activation: isFocused ? activation : nil,
                         onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil
                     )
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[message.id] = $0 }
@@ -84,6 +87,7 @@ private struct MessageList: View {
             MessageKeyboard(
                 onFocusChange: { focused in
                     keyboardAction = nil
+                    activation = nil
                     keyboardMessageID = focused ? messages.last?.id : nil
                     if let keyboardMessageID { position.scrollTo(id: keyboardMessageID) }
                 },
@@ -136,7 +140,8 @@ private struct MessageList: View {
             MessageCopy.copy(messages[current], asMarkdown: asMarkdown, to: pasteboard)
         case .activate:
             guard let keyboardAction, actions.indices.contains(keyboardAction) else { return false }
-            MessageCopy.perform(actions[keyboardAction], on: messages[current], to: pasteboard)
+            // The button itself runs, so the keyboard gets the same checkmark as a click.
+            activation = UUID()
         case .tab(let backward):
             // Forward: message, then each action, then out. Backward retraces those steps.
             let next = backward ? keyboardAction.map { $0 - 1 } : (keyboardAction ?? -1) + 1
@@ -145,12 +150,14 @@ private struct MessageList: View {
                 return false
             }
             keyboardAction = next >= 0 ? next : nil
+            activation = nil
         }
         return true
     }
 
     private func focus(_ index: Int, anchor: UnitPoint? = nil) {
         keyboardAction = nil
+        activation = nil
         keyboardMessageID = messages[index].id
         withAnimation { position.scrollTo(id: messages[index].id, anchor: anchor) }
     }

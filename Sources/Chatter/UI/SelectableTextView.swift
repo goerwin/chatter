@@ -101,6 +101,15 @@ final class SelectableTextView: NSTextView {
         }
     }
 
+    private var lastCodeActivation: UUID?
+
+    /// Presses the focused code block's button once per new `activation`, like a click.
+    func pressFocusedCodeButton(_ activation: UUID?) {
+        guard let activation, activation != lastCodeActivation else { return }
+        lastCodeActivation = activation
+        if let focusedCodeBlock, codeButtons.indices.contains(focusedCodeBlock) { codeButtons[focusedCodeBlock].copyCode() }
+    }
+
     /// The code block whose copy button has keyboard focus, shown with a focus ring.
     var focusedCodeBlock: Int? {
         didSet { if focusedCodeBlock != oldValue { showCodeButton(at: nil) } }
@@ -169,8 +178,28 @@ final class CodeCopyButton: NSButton {
     static let size: CGFloat = 24
     var code = ""
     var pasteboard: NSPasteboard = .general
-    private var isHovered = false { didSet { needsDisplay = true } }
-    var isKeyboardFocused = false { didSet { needsDisplay = true } }
+    private var isHovered = false { didSet { needsDisplay = true; updateLabel() } }
+    var isKeyboardFocused = false { didSet { needsDisplay = true; updateLabel() } }
+    /// The button's name beside it, on hover and keyboard focus. The text view around
+    /// the button keeps regular tooltips from showing.
+    private let label = ButtonLabel()
+
+    override var isHidden: Bool { didSet { updateLabel() } }
+    override var frame: NSRect { didSet { updateLabel() } }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        label.removeFromSuperview()
+        superview?.addSubview(label)
+        updateLabel()
+    }
+
+    private func updateLabel() {
+        label.text = toolTip ?? ""
+        label.isHidden = isHidden || !(isHovered || isKeyboardFocused)
+        let size = label.fittingSize
+        label.frame = NSRect(x: frame.minX - size.width - 4, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+    }
 
     init() {
         super.init(frame: .zero)
@@ -218,15 +247,59 @@ final class CodeCopyButton: NSButton {
         showIcon("checkmark")
         contentTintColor = .controlAccentColor
         toolTip = "Copied"
+        setAccessibilityLabel("Copied")
+        updateLabel()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             self?.showIcon("doc.on.doc")
             self?.contentTintColor = .secondaryLabelColor
             self?.toolTip = "Copy code"
+            self?.setAccessibilityLabel("Copy code")
+            self?.updateLabel()
         }
     }
 
     private func showIcon(_ name: String) {
         image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
+    }
+}
+
+/// A small rounded label, like a tooltip, that a view can show beside a button.
+final class ButtonLabel: NSView {
+    private let field = NSTextField(labelWithString: "")
+
+    var text: String {
+        get { field.stringValue }
+        set { field.stringValue = newValue }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 5
+        layer?.borderWidth = 1
+        field.font = .systemFont(ofSize: 11, weight: .medium)
+        field.textColor = .labelColor
+        field.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(field)
+        NSLayoutConstraint.activate([
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            field.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            field.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+        ])
+        setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            layer?.borderColor = NSColor.separatorColor.cgColor
+        }
     }
 }

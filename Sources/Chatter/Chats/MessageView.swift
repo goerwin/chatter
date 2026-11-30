@@ -8,6 +8,8 @@ struct MessageView: View {
     var isKeyboardFocused = false
     /// The keyboard is on one of this message's actions (Tab inside the message).
     var focusedAction: MessageAction?
+    /// Changes each time Return or Space presses the focused action.
+    var activation: UUID?
     /// Set when the reply can be generated again.
     let onRetry: (() -> Void)?
     @State private var isHovered = false
@@ -46,13 +48,15 @@ struct MessageView: View {
         case .assistant:
             VStack(alignment: .leading, spacing: 10) {
                 if !message.content.isEmpty {
-                    MarkdownText(source: message.content, focusedCodeBlock: {
-                        if case .copyCode(let index) = focusedAction { index } else { nil }
-                    }())
+                    MarkdownText(source: message.content, focusedCodeBlock: focusedCodeBlock, codeActivation: focusedCodeBlock == nil ? nil : activation)
                 }
                 status
             }
         }
+    }
+
+    private var focusedCodeBlock: Int? {
+        if case .copyCode(let index) = focusedAction { index } else { nil }
     }
 
     private var userBubble: some View {
@@ -71,13 +75,17 @@ struct MessageView: View {
     private var actions: some View {
         let isVisible = (isHovered || isKeyboardFocused) && !message.content.isEmpty && message.status != .generating
         return HStack(spacing: 2) {
-            ActionButton(title: "Copy", systemImage: "doc.on.doc", isKeyboardFocused: focusedAction == .copy) {
+            if message.role == .user { focusedActionLabel }
+            ActionButton(title: "Copy", systemImage: "doc.on.doc", isKeyboardFocused: focusedAction == .copy,
+                         trigger: focusedAction == .copy ? activation : nil) {
                 MessageCopy.copy(message, asMarkdown: false, to: pasteboard)
             }
             if message.role == .assistant {
-                ActionButton(title: "Copy Markdown", systemImage: "number", isKeyboardFocused: focusedAction == .copyMarkdown) {
+                ActionButton(title: "Copy Markdown", systemImage: "number", isKeyboardFocused: focusedAction == .copyMarkdown,
+                             trigger: focusedAction == .copyMarkdown ? activation : nil) {
                     MessageCopy.copy(message, asMarkdown: true, to: pasteboard)
                 }
+                focusedActionLabel
             }
         }
         .frame(height: ActionButton.size)
@@ -85,6 +93,23 @@ struct MessageView: View {
         .allowsHitTesting(isVisible)
         .accessibilityHidden(!isVisible)
         .animation(.easeOut(duration: 0.12), value: isVisible)
+    }
+
+    /// The focused button's name, shown beside the icons while the keyboard is on one,
+    /// since tooltips only appear for the mouse.
+    @ViewBuilder
+    private var focusedActionLabel: some View {
+        let label: String? = switch focusedAction {
+        case .copy: "Copy"
+        case .copyMarkdown: "Copy Markdown"
+        default: nil
+        }
+        if let label {
+            Text(label)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+        }
     }
 
     @ViewBuilder
@@ -123,18 +148,13 @@ private struct ActionButton: View {
     let title: String
     let systemImage: String
     var isKeyboardFocused = false
+    /// Changes when the keyboard presses this button (Return or Space).
+    var trigger: UUID?
     let action: () -> Void
     @State private var done = false
 
     var body: some View {
-        Button {
-            action()
-            done = true
-            Task {
-                try? await Task.sleep(for: .seconds(1.2))
-                done = false
-            }
-        } label: {
+        Button(action: run) {
             Image(systemName: done ? "checkmark" : systemImage)
                 .font(.system(size: 12, weight: .medium))
         }
@@ -144,7 +164,18 @@ private struct ActionButton: View {
         }
         .pointerStyle(.link)
         .help(done ? "Copied" : title)
-        .accessibilityLabel(title)
+        .accessibilityLabel(done ? "Copied" : title)
+        .onChange(of: trigger) { if trigger != nil { run() } }
+    }
+
+    /// Clicking and the keyboard both land here, so both show the checkmark.
+    private func run() {
+        action()
+        done = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            done = false
+        }
     }
 }
 
@@ -183,19 +214,6 @@ enum MessageCopy {
             if blocks.last?.id == block.identity { blocks[blocks.count - 1].text += text } else { blocks.append((block.identity, text)) }
         }
         return blocks.map { $0.text.trimmingCharacters(in: .newlines) }
-    }
-
-    @MainActor
-    static func perform(_ action: MessageAction, on message: ChatMessage, to pasteboard: NSPasteboard) {
-        switch action {
-        case .copy: copy(message, asMarkdown: false, to: pasteboard)
-        case .copyMarkdown: copy(message, asMarkdown: true, to: pasteboard)
-        case .copyCode(let index):
-            let blocks = codeBlocks(in: message.content)
-            guard blocks.indices.contains(index) else { return }
-            pasteboard.clearContents()
-            pasteboard.setString(blocks[index], forType: .string)
-        }
     }
 
     @MainActor
