@@ -84,6 +84,12 @@ struct ChatterApp: App {
                 Button(Command.nextChat.name) { chats.selectChat(offset: 1) }
                     .keyboardShortcut(settings.config.keyboardShortcut(for: .nextChat))
                 Divider()
+                ForEach(1...9, id: \.self) { place in
+                    Button(Command.openChat(place).name) { chats.openChat(at: place) }
+                        .keyboardShortcut(settings.config.keyboardShortcut(for: .openChat(place)))
+                        .disabled(chats.chats.count < place)
+                }
+                Divider()
                 Button(Command.sendNow.name) { chats.send(interrupting: true) }
                     .keyboardShortcut(settings.config.keyboardShortcut(for: .sendNow))
                     .disabled(!chats.canSend)

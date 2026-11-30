@@ -293,3 +293,26 @@ final class ChatsModelTests: XCTestCase {
         XCTAssertEqual(cancel.keyEquivalent, "\r")
     }
 }
+
+@MainActor
+final class OpenChatByPlaceTests: XCTestCase {
+    func testCommandNumberOpensThatChatInTheSidebar() throws {
+        let chats = (1...3).map { index -> Chat in
+            var chat = Chat()
+            chat.messages = [ChatMessage(role: .user, content: "Chat \(index)")]
+            chat.updatedAt = Date(timeIntervalSince1970: Double(10 - index))
+            return chat
+        }
+        let model = ChatsModel(storage: InMemoryChatStorage(chats), provider: ScriptedProvider())
+        model.openChat(at: 3)
+        XCTAssertEqual(model.selectedChat?.title, "Chat 3")
+        model.openChat(at: 1)
+        XCTAssertEqual(model.selectedChat?.title, "Chat 1")
+        model.openChat(at: 9)
+        XCTAssertEqual(model.selectedChat?.title, "Chat 1", "No ninth chat: nothing changes")
+
+        XCTAssertEqual(Config().shortcut(for: .openChat(2))?.text, "cmd+2")
+        let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Chat 2": "alt+2" } }"#.utf8))
+        XCTAssertEqual(config.shortcut(for: .openChat(2))?.text, "alt+2")
+    }
+}

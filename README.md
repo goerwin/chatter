@@ -55,6 +55,15 @@ Change these in Settings > Shortcuts, or with the `shortcuts` setting by the com
 | File: New Chat | `cmd+n` | Starts a new chat. |
 | Chat: Previous Chat | `alt+h` | Selects the chat above in the sidebar. |
 | Chat: Next Chat | `alt+l` | Selects the chat below in the sidebar. |
+| Chat: Chat 1 | `cmd+1` | Opens the first chat in the sidebar. |
+| Chat: Chat 2 | `cmd+2` | Opens chat 2 in the sidebar. |
+| Chat: Chat 3 | `cmd+3` | Opens chat 3 in the sidebar. |
+| Chat: Chat 4 | `cmd+4` | Opens chat 4 in the sidebar. |
+| Chat: Chat 5 | `cmd+5` | Opens chat 5 in the sidebar. |
+| Chat: Chat 6 | `cmd+6` | Opens chat 6 in the sidebar. |
+| Chat: Chat 7 | `cmd+7` | Opens chat 7 in the sidebar. |
+| Chat: Chat 8 | `cmd+8` | Opens chat 8 in the sidebar. |
+| Chat: Chat 9 | `cmd+9` | Opens chat 9 in the sidebar. |
 | Chat: Send Now | `cmd+enter` | Stops the reply being written and sends your message right away. |
 | View: Toggle Sidebar | `cmd+b` | Shows or hides the chat list. |
 <!-- shortcuts:end -->

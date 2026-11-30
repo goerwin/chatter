@@ -134,6 +134,12 @@ final class ChatsModel {
         selectedChat?.messages.last { $0.role == .assistant && $0.status == .complete && !$0.content.isEmpty }
     }
 
+    /// Opens the chat at `place` in the sidebar, counting from 1. Nothing if there's none.
+    func openChat(at place: Int) {
+        guard chats.indices.contains(place - 1) else { return }
+        selectedChatID = chats[place - 1].id
+    }
+
     /// Sends the draft. While a reply is being written, the draft waits in a queue,
     /// unless `interrupting` stops that reply to send it right away.
     func send(interrupting: Bool = false) {
