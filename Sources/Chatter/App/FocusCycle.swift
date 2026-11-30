@@ -38,7 +38,7 @@ enum FocusCycle {
             root.firstDescendant { $0.identifier == EffortPicker.identifier },
             root.firstDescendant { $0.identifier == MessageKeyboard.identifier },
             root.firstDescendant { $0 is NSTableView },
-        ].compactMap { $0 }
+        ].compactMap { $0 }.filter { !$0.isHiddenOrHasHiddenAncestor && !$0.visibleRect.isEmpty }
     }
 }
 

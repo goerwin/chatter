@@ -18,6 +18,7 @@ enum Main {
 struct ChatterApp: App {
     @State private var chats: ChatsModel
     @State private var settings: SettingsStore
+    @State private var sidebar = NavigationSplitViewVisibility.all
     private let secrets: any SecretStore = KeychainSecretStore()
     @StateObject private var updateChecker = UpdateChecker()
 
@@ -40,7 +41,7 @@ struct ChatterApp: App {
 
     var body: some Scene {
         Window("Chatter", id: Self.windowID) {
-            ChatsView(model: chats, settings: settings)
+            ChatsView(model: chats, settings: settings, sidebar: $sidebar)
         }
         .defaultSize(width: 1000, height: 700)
 
@@ -54,6 +55,12 @@ struct ChatterApp: App {
             }
             CommandGroup(replacing: .newItem) {
                 NewChatButton(model: chats, shortcut: settings.config.keyboardShortcut(for: .newChat))
+            }
+            CommandGroup(before: .sidebar) {
+                Button(Command.toggleSidebar.name) {
+                    withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly }
+                }
+                .keyboardShortcut(settings.config.keyboardShortcut(for: .toggleSidebar))
             }
             CommandMenu("Chat") {
                 Button(Command.previousChat.name) { chats.selectChat(offset: -1) }

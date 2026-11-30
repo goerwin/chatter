@@ -6,6 +6,8 @@ struct ChatSidebar: View {
     /// The chat being renamed in place.
     @State private var renamingID: Chat.ID?
     @State private var hoveredID: Chat.ID?
+    /// The list has keyboard focus (Tab), so the selected chat shows an outline.
+    @State private var isFocused = false
 
     var body: some View {
         List(selection: $model.selectedChatID) {
@@ -22,7 +24,7 @@ struct ChatSidebar: View {
                     onStartRename: { renamingID = chat.id },
                     onDelete: { confirmDelete(chat) }
                 )
-                .selectableRow(isSelected: model.selectedChatID == chat.id, isHovered: hoveredID == chat.id && renamingID != chat.id) { hovering in
+                .selectableRow(isSelected: model.selectedChatID == chat.id, isHovered: hoveredID == chat.id && renamingID != chat.id, isFocused: isFocused) { hovering in
                     if hovering { hoveredID = chat.id } else if hoveredID == chat.id { hoveredID = nil }
                 }
                 .tag(chat.id)
@@ -33,10 +35,11 @@ struct ChatSidebar: View {
                 }
             }
         }
-        .selectableListStyle()
-        .onDeleteCommand {
-            if let chat = model.selectedChat { confirmDelete(chat) }
-        }
+        // Backspace, Forward Delete (fn+Backspace) and Command+Backspace ask to delete the
+        // selected chat, while the list has keyboard focus.
+        .selectableListStyle(onFocusChange: { isFocused = $0 }, onDelete: { window in
+            if let chat = model.selectedChat { confirmDelete(chat, in: window) }
+        })
         .overlay {
             if model.chats.isEmpty {
                 Text("No chats yet")
@@ -62,9 +65,9 @@ struct ChatSidebar: View {
 
 extension ChatSidebar {
     /// Asks before deleting, like Finder: ⌘D deletes, and Return or Escape cancels.
-    private func confirmDelete(_ chat: Chat) {
+    private func confirmDelete(_ chat: Chat, in window: NSWindow? = nil) {
         let alert = DeleteConfirmation.alert(for: chat.title)
-        guard let window = NSApp.keyWindow else { return }
+        guard let window = window ?? NSApp.keyWindow else { return }
         alert.beginSheetModal(for: window) { response in
             if response == .alertFirstButtonReturn { model.delete(chat.id) }
         }

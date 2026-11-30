@@ -3,6 +3,8 @@ import SwiftUI
 struct ChatsView: View {
     let model: ChatsModel
     let settings: SettingsStore
+    /// Whether the chat list shows (View › Toggle Sidebar).
+    var sidebar: Binding<NavigationSplitViewVisibility> = .constant(.all)
     @Environment(\.openSettings) private var openSettings
 
     private func conversation() -> ConversationView {
@@ -13,7 +15,7 @@ struct ChatsView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: sidebar) {
             ChatSidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {

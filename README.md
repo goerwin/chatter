@@ -52,6 +52,7 @@ Change these in Settings > Shortcuts, or with the `shortcuts` setting by the com
 | Chat: Previous Chat | `alt+h` | Selects the chat above in the sidebar. |
 | Chat: Next Chat | `alt+l` | Selects the chat below in the sidebar. |
 | Chat: Send Now | `cmd+enter` | Stops the reply being written and sends your message right away. |
+| View: Toggle Sidebar | `cmd+b` | Shows or hides the chat list. |
 <!-- shortcuts:end -->
 
 ## Build and run
