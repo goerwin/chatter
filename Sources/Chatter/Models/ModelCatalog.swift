@@ -14,23 +14,10 @@ enum ModelCatalog {
 
     /// The models an account can use, as its `/v1/models` lists them.
     static func models(for account: Account, key: String?, session: URLSession = .shared) async throws -> [Item] {
-        var request = URLRequest(url: account.url.appending(path: "v1/models"))
-        if account.kind == .anthropic {
-            request.url?.append(queryItems: [URLQueryItem(name: "limit", value: "100")])
-            request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        }
-        account.authorize(&request, key: key)
-        let (bytes, response) = try await APIRequest.send(request, with: session, account: account)
-        let body = try await APIRequest.body(bytes)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        var request = APIRequest.make(account, path: "v1/models", key: key)
+        if account.kind == .anthropic { request.url?.append(queryItems: [URLQueryItem(name: "limit", value: "100")]) }
+        let body = try await APIRequest.body(APIRequest.send(request, with: session, account: account))
         let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
-        guard status == 200 else {
-            if account.kind == .anthropic {
-                let error = json?["error"] as? [String: Any]
-                throw AnthropicStreamReader.error(for: error?["type"] as? String, detail: error?["message"] as? String)
-            }
-            throw APIRequest.openAIError(in: body, status: status, account: account)
-        }
         let items = (json?["data"] as? [[String: Any]] ?? []).compactMap { model -> Item? in
             guard let id = model["id"] as? String else { return nil }
             return Item(id: id, name: model["display_name"] as? String ?? id)

@@ -22,16 +22,10 @@ final class OpenAIProvider: AIProvider {
 
     func generate(messages: [ChatMessage], onUpdate: @MainActor (String) -> Void) async throws {
         guard let key = secrets.secret(account.secretName), !key.isEmpty else { throw APIRequest.missingKey(account) }
-        let (bytes, response) = try await APIRequest.send(request(messages: messages, key: key), with: session, account: account)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            throw APIRequest.openAIError(in: try await APIRequest.body(bytes), status: status, account: account)
-        }
+        let bytes = try await APIRequest.send(request(messages: messages, key: key), with: session, account: account)
         var text = ""
-        for try await line in bytes.lines {
+        for try await event in APIRequest.events(bytes) {
             try Task.checkCancellation()
-            guard line.hasPrefix("data:"),
-                  let event = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(5).utf8)) as? [String: Any] else { continue }
             switch event["type"] as? String {
             case "response.output_text.delta":
                 guard let piece = event["delta"] as? String, !piece.isEmpty else { continue }
@@ -50,15 +44,9 @@ final class OpenAIProvider: AIProvider {
                 continue
             }
         }
-        try Task.checkCancellation()
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ChatGenerationError.emptyResponse }
     }
 
     private func request(messages: [ChatMessage], key: String) throws -> URLRequest {
-        var request = URLRequest(url: account.url.appending(path: "v1/responses"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        account.authorize(&request, key: key)
         var body: [String: Any] = [
             "model": model,
             "stream": true,
@@ -68,8 +56,7 @@ final class OpenAIProvider: AIProvider {
         ]
         if let effort { body["reasoning"] = ["effort": Self.reasoningEffort(effort)] }
         if let instructions, !instructions.isEmpty { body["instructions"] = instructions }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        return request
+        return try APIRequest.post(account, path: "v1/responses", key: key, body: body)
     }
 
     /// OpenAI's highest level is `xhigh`.

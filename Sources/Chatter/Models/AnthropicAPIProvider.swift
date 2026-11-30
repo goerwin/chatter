@@ -22,20 +22,11 @@ final class AnthropicAPIProvider: AIProvider {
 
     func generate(messages: [ChatMessage], onUpdate: @MainActor (String) -> Void) async throws {
         guard let key = secrets.secret(account.secretName), !key.isEmpty else { throw APIRequest.missingKey(account) }
-        let (bytes, response) = try await APIRequest.send(request(messages: messages, key: key), with: session, account: account)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            var body = ""
-            for try await line in bytes.lines { body += line }
-            let error = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])?["error"] as? [String: Any]
-            throw AnthropicStreamReader.error(for: error?["type"] as? String, detail: error?["message"] as? String ?? "HTTP \(status)")
-        }
+        let bytes = try await APIRequest.send(request(messages: messages, key: key), with: session, account: account)
         var reader = AnthropicStreamReader()
         do {
-            for try await line in bytes.lines {
+            for try await event in APIRequest.events(bytes) {
                 try Task.checkCancellation()
-                guard line.hasPrefix("data:"),
-                      let event = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(5).utf8)) as? [String: Any] else { continue }
                 if try reader.read(event) { onUpdate(reader.text) }
             }
         } catch ChatGenerationError.refused {
@@ -43,16 +34,9 @@ final class AnthropicAPIProvider: AIProvider {
             onUpdate("")
             throw ChatGenerationError.refused
         }
-        try Task.checkCancellation()
-        guard !reader.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ChatGenerationError.emptyResponse }
     }
 
     private func request(messages: [ChatMessage], key: String) throws -> URLRequest {
-        var request = URLRequest(url: account.url.appending(path: "v1/messages"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        account.authorize(&request, key: key)
-        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         var body: [String: Any] = [
             "model": model,
             "max_tokens": 64000,
@@ -63,11 +47,10 @@ final class AnthropicAPIProvider: AIProvider {
         if let instructions, !instructions.isEmpty { body["system"] = instructions }
         // When a safety check declines, the API answers with a fallback model instead.
         // Haiku has no server-side fallback.
-        if !model.contains("haiku") {
-            request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-            body["fallbacks"] = "default"
-        }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let fallsBack = !model.contains("haiku")
+        if fallsBack { body["fallbacks"] = "default" }
+        var request = try APIRequest.post(account, path: "v1/messages", key: key, body: body)
+        if fallsBack { request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta") }
         return request
     }
 }

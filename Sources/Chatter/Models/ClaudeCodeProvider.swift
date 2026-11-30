@@ -88,7 +88,6 @@ final class ClaudeCodeProvider: AIProvider {
             let detail = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             throw ChatGenerationError.failed(Self.message(forFailure: detail))
         }
-        guard !reader.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ChatGenerationError.emptyResponse }
     }
 
     /// The chat as one prompt: Claude Code takes a single message, so earlier turns come first.
