@@ -146,8 +146,7 @@ final class ComposerPopUpButton: NSPopUpButton {
     override var canBecomeKeyView: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        // 36 Return, 49 Space, 125 Down Arrow.
-        if [36, 49, 125].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control]).isEmpty {
+        if [KeyCode.return, KeyCode.space, KeyCode.downArrow].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control]).isEmpty {
             performClick(nil)
         } else {
             super.keyDown(with: event)

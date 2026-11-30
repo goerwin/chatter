@@ -90,23 +90,19 @@ struct InstructionsStrip: View {
         func updateNSView(_ view: KeyView, context: Context) {
             view.onFocusChange = onFocusChange
             view.onToggle = onToggle
+            view.onKeyDown = { event in
+                let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+                guard [KeyCode.return, KeyCode.enter, KeyCode.space].contains(event.keyCode), modifiers.isEmpty else { return false }
+                onToggle()
+                return true
+            }
             view.setAccessibilityValue(isExpanded ? 1 : 0)
         }
 
-        final class KeyView: NSView {
-            var onFocusChange: (Bool) -> Void = { _ in }
+        final class KeyView: FocusableKeyView {
             var onToggle: () -> Void = {}
 
-            override var acceptsFirstResponder: Bool { true }
-            override func becomeFirstResponder() -> Bool { onFocusChange(true); return true }
-            override func resignFirstResponder() -> Bool { onFocusChange(false); return true }
             override func accessibilityPerformPress() -> Bool { onToggle(); return true }
-
-            override func keyDown(with event: NSEvent) {
-                let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-                // Return, Enter and Space.
-                if [36, 76, 49].contains(event.keyCode), modifiers.isEmpty { onToggle() } else { super.keyDown(with: event) }
-            }
         }
     }
 }

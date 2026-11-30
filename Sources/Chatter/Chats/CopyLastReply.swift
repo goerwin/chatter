@@ -8,9 +8,9 @@ enum CopyLastReply {
     static func install(model: ChatsModel, toaster: Toaster, pasteboard: NSPasteboard = .general) -> Any {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            // 8 is C. Only in the chat window (the one with the composer).
+            // Only in the chat window (the one with the composer).
             let asMarkdown = modifiers == [.command, .shift]
-            guard event.keyCode == 8, modifiers == .command || asMarkdown, let window = event.window,
+            guard event.keyCode == KeyCode.c, modifiers == .command || asMarkdown, let window = event.window,
                   window.contentView?.firstDescendant(where: { $0.identifier == ComposerInput.identifier }) != nil else { return event }
             if let text = window.firstResponder as? NSTextView, text.selectedRange().length > 0 { return event }
             guard let reply = model.lastReply else { return event }

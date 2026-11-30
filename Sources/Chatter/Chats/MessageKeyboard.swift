@@ -29,43 +29,29 @@ struct MessageKeyboard: NSViewRepresentable {
     func updateNSView(_ view: KeyView, context: Context) {
         view.onFocusChange = onFocusChange
         view.onKey = onKey
+        view.onKeyDown = { event in Self.key(for: event).map(onKey) ?? false }
     }
 
-    final class KeyView: NSView {
-        var onFocusChange: (Bool) -> Void = { _ in }
+    private static func key(for event: NSEvent) -> Key? {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        return switch (event.keyCode, modifiers) {
+        case (KeyCode.upArrow, []): .up
+        case (KeyCode.downArrow, []): .down
+        case (KeyCode.pageUp, []): .pageUp
+        case (KeyCode.pageDown, []): .pageDown
+        case (KeyCode.home, []), (KeyCode.upArrow, .command): .home
+        case (KeyCode.end, []), (KeyCode.downArrow, .command): .end
+        case (KeyCode.return, []), (KeyCode.enter, []), (KeyCode.space, []): .activate
+        case (KeyCode.c, []): .copy(asMarkdown: false)
+        case (KeyCode.c, .shift): .copy(asMarkdown: true)
+        default: nil
+        }
+    }
+
+    final class KeyView: FocusableKeyView {
         var onKey: (Key) -> Bool = { _ in false }
-
-        override var acceptsFirstResponder: Bool { true }
-
-        override func becomeFirstResponder() -> Bool {
-            onFocusChange(true)
-            return true
-        }
-
-        override func resignFirstResponder() -> Bool {
-            onFocusChange(false)
-            return true
-        }
 
         /// Tab inside the focused message. False when it should leave the messages.
         func handleTab(backward: Bool) -> Bool { onKey(.tab(backward: backward)) }
-
-        override func keyDown(with event: NSEvent) {
-            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            let key: Key? = switch (event.keyCode, modifiers) {
-            case (126, []): .up
-            case (125, []): .down
-            case (116, []): .pageUp
-            case (121, []): .pageDown
-            case (115, []), (126, .command): .home
-            case (119, []), (125, .command): .end
-            case (36, []), (76, []), (49, []): .activate
-            case (8, []): .copy(asMarkdown: false)
-            case (8, .shift): .copy(asMarkdown: true)
-            default: nil
-            }
-            if let key, onKey(key) { return }
-            super.keyDown(with: event)
-        }
     }
 }

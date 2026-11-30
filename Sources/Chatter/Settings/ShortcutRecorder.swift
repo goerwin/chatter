@@ -73,7 +73,7 @@ struct ShortcutRecorder: NSViewRepresentable {
 
         override func keyDown(with event: NSEvent) {
             guard isRecording else { return super.keyDown(with: event) }
-            if event.keyCode == 53, event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            if event.keyCode == KeyCode.escape, event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
                 window?.makeFirstResponder(nil)
                 return
             }

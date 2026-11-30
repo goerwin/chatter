@@ -11,7 +11,9 @@ extension Shortcut {
         if flags.contains(.option) { modifiers.insert(.option) }
         if flags.contains(.shift) { modifiers.insert(.shift) }
         guard !modifiers.isDisjoint(with: [.command, .control, .option]) else { return nil }
-        let special: [UInt16: String] = [36: "\r", 76: "\r", 48: "\t", 51: "\u{8}", 53: "\u{1B}", 49: " "]
+        let special: [UInt16: String] = [
+            KeyCode.return: "\r", KeyCode.enter: "\r", KeyCode.tab: "\t", KeyCode.delete: "\u{8}", KeyCode.escape: "\u{1B}", KeyCode.space: " ",
+        ]
         // The key without Shift or Option applied ("l", not "¬" or "L").
         guard let key = special[event.keyCode] ?? event.characters(byApplyingModifiers: [])?.lowercased(),
               key.count == 1 else { return nil }

@@ -9,7 +9,7 @@ enum FocusCycle {
     static func installTabKeys() -> Any {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            guard event.keyCode == 48, modifiers.isSubset(of: .shift), let window = event.window,
+            guard event.keyCode == KeyCode.tab, modifiers.isSubset(of: .shift), let window = event.window,
                   let focused = window.firstResponder as? NSView,
                   targets(in: window).contains(where: { focused === $0 || focused.isDescendant(of: $0) }) else { return event }
             // Inside the messages, Tab first steps through the focused message's actions.

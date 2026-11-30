@@ -92,16 +92,15 @@ extension ListTableStyle {
             }
         }
 
-        /// 51 is Backspace and 117 Forward Delete, alone, with fn, or with Command; 36 and 76
-        /// are Return and Enter.
+        /// Backspace or Forward Delete, alone, with fn, or with Command; Return or Enter.
         @MainActor private func handleDelete(_ event: NSEvent) -> Bool {
             guard let table, event.window === table.window, table.window?.firstResponder === table else { return false }
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            if let onDelete, [51, 117].contains(event.keyCode), modifiers.isSubset(of: .command) {
+            if let onDelete, [KeyCode.delete, KeyCode.forwardDelete].contains(event.keyCode), modifiers.isSubset(of: .command) {
                 onDelete(table.window)
                 return true
             }
-            if let onReturn, [36, 76].contains(event.keyCode), modifiers.isEmpty {
+            if let onReturn, [KeyCode.return, KeyCode.enter].contains(event.keyCode), modifiers.isEmpty {
                 onReturn(table.window)
                 return true
             }

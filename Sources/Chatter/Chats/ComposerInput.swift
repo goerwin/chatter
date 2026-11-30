@@ -175,8 +175,8 @@ private final class InputTextView: NSTextView {
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.shift, .command, .option, .control])
-        // 36 is Return and 76 is Enter. Marked text is an unfinished IME composition.
-        if [36, 76].contains(event.keyCode), modifiers.isEmpty, !hasMarkedText() {
+        // Marked text is an unfinished IME composition.
+        if [KeyCode.return, KeyCode.enter].contains(event.keyCode), modifiers.isEmpty, !hasMarkedText() {
             onSubmit?()
         } else {
             super.keyDown(with: event)
