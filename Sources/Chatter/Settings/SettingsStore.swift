@@ -49,6 +49,32 @@ final class SettingsStore {
 
     func dismissError() { error = nil }
 
+    /// Changes the file's JSON and applies it. The change must leave a valid file: the same
+    /// checks as loading run first, and a mistake is thrown without writing anything.
+    /// A `nil` value removes the key, which restores its default.
+    func change(_ edit: (inout [String: Any]) -> Void) throws(ConfigError) {
+        var values: [String: Any] = [:]
+        if let data = FileManager.default.contents(atPath: fileURL.path),
+           !String(decoding: data, as: UTF8.self).allSatisfy(\.isWhitespace) {
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw ConfigError(message: "The settings file isn't valid JSON. Fix it with Open Settings File first.")
+            }
+            values = object
+        }
+        edit(&values)
+        do {
+            let data = try JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            _ = try Config.parse(data)
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try (data + Data("\n".utf8)).write(to: fileURL, options: .atomic)
+        } catch let error as ConfigError {
+            throw error
+        } catch {
+            throw ConfigError(message: "The settings file couldn't be saved. \(error.localizedDescription)")
+        }
+        reloadIfChanged(force: true)
+    }
+
     func reloadIfChanged(force: Bool = false) {
         let attributes = try? FileManager.default.attributesOfItem(atPath: fileURL.path)
         let current = attributes.map { [FileAttributeKey.modificationDate: $0[.modificationDate] as? AnyHashable, .size: $0[.size] as? AnyHashable].compactMapValues { $0 } }

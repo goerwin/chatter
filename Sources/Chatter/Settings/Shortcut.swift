@@ -37,6 +37,16 @@ struct Shortcut: Hashable, Sendable {
         return (order.filter { modifiers.contains($0.0) }.map(\.1) + [Self.keyNames[key] ?? key]).joined(separator: "+")
     }
 
+    /// As menus show it, like "⌥⇧L".
+    var symbols: String {
+        let order: [(Modifier, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+        let keySymbols: [String: String] = [
+            "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "\t": "⇥", "\r": "↩",
+            "\u{1B}": "⎋", "\u{8}": "⌫", " ": "Space",
+        ]
+        return order.filter { modifiers.contains($0.0) }.map(\.1).joined() + (keySymbols[key] ?? key.uppercased())
+    }
+
     init(_ text: String) throws(ConfigError) {
         let parts = text.lowercased().split(separator: "+", omittingEmptySubsequences: false).map {
             $0.trimmingCharacters(in: .whitespaces)

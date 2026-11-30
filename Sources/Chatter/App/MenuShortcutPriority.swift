@@ -8,7 +8,8 @@ enum MenuShortcutPriority {
     static func install() -> Any {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .control, .option])
-            guard !modifiers.isDisjoint(with: [.option, .control]), !modifiers.contains(.command) else { return event }
+            guard !modifiers.isDisjoint(with: [.option, .control]), !modifiers.contains(.command),
+                  !(event.window?.firstResponder is ShortcutRecorder.RecorderView) else { return event }
             return NSApp.mainMenu?.performKeyEquivalent(with: event) == true ? nil : event
         }!
     }

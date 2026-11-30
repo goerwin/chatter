@@ -7,12 +7,16 @@ struct SettingsWindow: View {
 
     var body: some View {
         TabView {
+            GeneralSettingsView(settings: settings)
+                .tabItem { Label("General", systemImage: "gearshape") }
             ModelsSettingsView(secrets: secrets)
                 .tabItem { Label("Models", systemImage: "cpu") }
+            ShortcutsSettingsView(settings: settings)
+                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
         }
         .safeAreaInset(edge: .bottom) {
             HStack {
-                Text("Layout, colors and shortcuts are in the settings file.")
+                Text("Saved in the settings file, except your API key.")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Open Settings File", action: settings.open)
@@ -20,6 +24,6 @@ struct SettingsWindow: View {
             .font(.callout)
             .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 520, height: 420)
+        .frame(width: 560, height: 480)
     }
 }
