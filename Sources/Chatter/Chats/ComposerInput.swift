@@ -39,7 +39,8 @@ struct ComposerInput: NSViewRepresentable {
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        scroll.hasVerticalScroller = true
+        // Shown only once the text is taller than the composer (see `sizeThatFits`).
+        scroll.hasVerticalScroller = false
         scroll.documentView = view
         scroll.useThinScrollers()
         return scroll
@@ -69,6 +70,10 @@ struct ComposerInput: NSViewRepresentable {
         let used = measurer.layout.usedRect(for: measurer.container).maxY
         let textHeight = max(used, measurer.layout.extraLineFragmentRect.maxY, lineHeight * CGFloat(minimumLines))
         let height = min(textHeight, lineHeight * CGFloat(maximumLines))
+        let overflows = textHeight > height + 1
+        if nsView.hasVerticalScroller != overflows {
+            DispatchQueue.main.async { nsView.hasVerticalScroller = overflows }
+        }
         return CGSize(width: width, height: ceil(height) + Self.inset.height * 2)
     }
 

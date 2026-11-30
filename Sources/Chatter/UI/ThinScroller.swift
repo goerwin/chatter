@@ -36,6 +36,15 @@ final class ThinScroller: NSScroller {
         drawKnob()
     }
 
+    /// No track, in either scroller style.
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // With a mouse connected, macOS prefers always-visible scrollers that take space.
+        enclosingScrollView?.scrollerStyle = .overlay
+    }
+
     override func drawKnob() {
         let knob = rect(for: .knob)
         guard usableParts == .allScrollerParts, !knob.isEmpty else { return }

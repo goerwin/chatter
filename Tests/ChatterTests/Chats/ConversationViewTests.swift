@@ -58,4 +58,20 @@ final class ConversationViewTests: XCTestCase {
         ])
         XCTAssertTrue(model.queuedMessages.isEmpty)
     }
+
+    func testTheComposerShowsAScrollBarOnlyWhenItsTextOverflows() async throws {
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        let scroll = try XCTUnwrap(composer(in: window).enclosingScrollView)
+        XCTAssertFalse(scroll.hasVerticalScroller)
+
+        model.draft = (1...30).map { "Line \($0)" }.joined(separator: "\n")
+        await settle(window)
+        XCTAssertTrue(scroll.hasVerticalScroller)
+
+        model.draft = ""
+        await settle(window)
+        XCTAssertFalse(scroll.hasVerticalScroller)
+    }
 }
