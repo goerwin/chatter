@@ -96,7 +96,7 @@ enum APIRequest {
         do {
             return try await session.bytes(for: request)
         } catch let error as URLError where [.cannotConnectToHost, .cannotFindHost, .networkConnectionLost, .timedOut].contains(error.code) {
-            throw ChatGenerationError.failed(
+            throw ChatGenerationError.needsSetup(
                 "Nothing is answering at \(account.url.absoluteString). Check \(account.name)'s address in Settings › Models"
                     + (account.kind == .openaiCompatible ? ", or start the server (Ollama, LM Studio)." : ".")
             )
@@ -111,15 +111,15 @@ enum APIRequest {
     }
 
     /// The message of an OpenAI-style error: `{ "error": { "message": … } }` or `{ "error": "…" }`.
-    static func openAIError(in body: Data, status: Int, account: Account) -> String {
+    static func openAIError(in body: Data, status: Int, account: Account) -> ChatGenerationError {
         let error = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"]
         let detail = (error as? [String: Any])?["message"] as? String ?? error as? String ?? "HTTP \(status)"
-        if status == 401 { return "\(account.name) didn't accept the API key. Check it in Settings › Models." }
-        if status == 429 { return "\(account.name)'s rate limit was reached. Wait a moment, then retry. (\(detail))" }
-        return "\(account.name) couldn't answer: \(detail)"
+        if status == 401 { return .needsSetup("\(account.name) didn't accept the API key. Check it in Settings › Models.") }
+        if status == 429 { return .failed("\(account.name)'s rate limit was reached. Wait a moment, then retry. (\(detail))") }
+        return .failed("\(account.name) couldn't answer: \(detail)")
     }
 
     static func missingKey(_ account: Account) -> ChatGenerationError {
-        .failed("Add your API key for \(account.name) in Settings › Models to use this model.")
+        .needsSetup("Add your API key for \(account.name) in Settings › Models to use this model.")
     }
 }

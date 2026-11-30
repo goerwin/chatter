@@ -322,6 +322,7 @@ final class ChatsModel {
                 self?.finishReply(reply.id, in: id) { message in
                     message.status = .failed
                     message.error = error.localizedDescription
+                    message.errorFix = (error as? ChatGenerationError)?.fix
                 }
             }
         }

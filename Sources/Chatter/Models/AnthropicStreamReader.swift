@@ -20,20 +20,20 @@ struct AnthropicStreamReader {
             return false
         case "error":
             let error = event["error"] as? [String: Any]
-            throw ChatGenerationError.failed(Self.message(for: error?["type"] as? String, detail: error?["message"] as? String))
+            throw Self.error(for: error?["type"] as? String, detail: error?["message"] as? String)
         default:
             return false
         }
     }
 
-    /// A readable message for an API error type.
-    static func message(for type: String?, detail: String?) -> String {
+    /// A readable error for an API error type.
+    static func error(for type: String?, detail: String?) -> ChatGenerationError {
         switch type {
-        case "authentication_error": "Anthropic didn't accept the API key. Check it in Settings › Models."
-        case "permission_error": "This API key can't use this model."
-        case "rate_limit_error": "Anthropic's rate limit was reached. Wait a moment, then retry."
-        case "overloaded_error": "Claude is busy right now. Retry in a moment."
-        default: detail.map { "Claude returned an error: \($0)" } ?? "Claude returned an error. Retry."
+        case "authentication_error": .needsSetup("Anthropic didn't accept the API key. Check it in Settings › Models.")
+        case "permission_error": .failed("This API key can't use this model.")
+        case "rate_limit_error": .failed("Anthropic's rate limit was reached. Wait a moment, then retry.")
+        case "overloaded_error": .failed("Claude is busy right now. Retry in a moment.")
+        default: .failed(detail.map { "Claude returned an error: \($0)" } ?? "Claude returned an error. Retry.")
         }
     }
 }

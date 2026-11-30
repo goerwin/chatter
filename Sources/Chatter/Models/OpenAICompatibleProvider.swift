@@ -34,7 +34,7 @@ final class OpenAICompatibleProvider: AIProvider {
         let (bytes, response) = try await APIRequest.send(request, with: session, account: account)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
-            throw ChatGenerationError.failed(APIRequest.openAIError(in: try await APIRequest.body(bytes), status: status, account: account))
+            throw APIRequest.openAIError(in: try await APIRequest.body(bytes), status: status, account: account)
         }
         var text = ""
         for try await line in bytes.lines {

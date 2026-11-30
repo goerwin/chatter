@@ -28,9 +28,7 @@ final class AnthropicAPIProvider: AIProvider {
             var body = ""
             for try await line in bytes.lines { body += line }
             let error = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])?["error"] as? [String: Any]
-            throw ChatGenerationError.failed(AnthropicStreamReader.message(
-                for: error?["type"] as? String, detail: error?["message"] as? String ?? "HTTP \(status)"
-            ))
+            throw AnthropicStreamReader.error(for: error?["type"] as? String, detail: error?["message"] as? String ?? "HTTP \(status)")
         }
         var reader = AnthropicStreamReader()
         do {

@@ -27,9 +27,9 @@ enum ModelCatalog {
         guard status == 200 else {
             if account.kind == .anthropic {
                 let error = json?["error"] as? [String: Any]
-                throw ChatGenerationError.failed(AnthropicStreamReader.message(for: error?["type"] as? String, detail: error?["message"] as? String))
+                throw AnthropicStreamReader.error(for: error?["type"] as? String, detail: error?["message"] as? String)
             }
-            throw ChatGenerationError.failed(APIRequest.openAIError(in: body, status: status, account: account))
+            throw APIRequest.openAIError(in: body, status: status, account: account)
         }
         let items = (json?["data"] as? [[String: Any]] ?? []).compactMap { model -> Item? in
             guard let id = model["id"] as? String else { return nil }

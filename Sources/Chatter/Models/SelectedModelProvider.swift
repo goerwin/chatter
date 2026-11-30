@@ -43,6 +43,6 @@ enum ModelRouter {
 @MainActor
 struct NoModelProvider: AIProvider {
     func generate(messages: [ChatMessage], onUpdate: @MainActor (String) -> Void) async throws {
-        throw ChatGenerationError.failed("Add a model in Settings › Models to start chatting.")
+        throw ChatGenerationError.needsSetup("Add a model in Settings › Models to start chatting.")
     }
 }

@@ -110,9 +110,6 @@ struct MessageView: View {
         }
     }
 
-    /// Errors that say where to fix them name this page.
-    static let settingsPage = "Settings › Models"
-
     @ViewBuilder
     private var status: some View {
         HStack(spacing: 12) {
@@ -128,7 +125,7 @@ struct MessageView: View {
                     .labelStyle(.titleAndIcon)
                     .foregroundStyle(.red)
                     .textSelection(.enabled)
-                if let onOpenSettings, message.error?.contains(Self.settingsPage) == true {
+                if let onOpenSettings, message.errorFix == .modelSettings {
                     Button("Open Settings", action: onOpenSettings)
                         .buttonStyle(.bordered)
                         .controlSize(.small)
