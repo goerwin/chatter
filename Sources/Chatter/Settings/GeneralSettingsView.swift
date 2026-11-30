@@ -53,7 +53,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("Instructions")
             } footer: {
-                Text("Sent to every model in every chat, like \u{201C}Keep answers short\u{201D}. Chatter also always asks models to write file paths in backticks, so they open when clicked.")
+                Text("Sent to every model in every chat, like \u{201C}Keep answers short\u{201D}. Chatter also asks models to write file paths in backticks; those open when clicked.")
                     .foregroundStyle(.secondary)
             }
 

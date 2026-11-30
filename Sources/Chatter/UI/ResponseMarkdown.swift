@@ -182,28 +182,41 @@ enum ResponseMarkdown {
         }
     }
 
-    /// Makes web addresses and existing file paths written as plain text clickable. Code
-    /// stays plain, except inline code that is exactly one path, like `~/Desktop/demo.mov`.
+    /// Makes web addresses written as plain text clickable, outside code, and inline code
+    /// that is exactly a path to an existing file or folder, like `~/Desktop/demo.mov`.
     static func linkBareAddresses(in text: NSMutableAttributedString, fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
-        for link in LinkFinder.links(in: text.string, fileExists: fileExists) {
-            let location = link.range.location
-            guard text.attribute(.link, at: location, effectiveRange: nil) == nil,
-                  text.attribute(.codeBlock, at: location, effectiveRange: nil) == nil else { continue }
-            var codeRange = NSRange()
-            if text.attribute(.inlineCode, at: location, longestEffectiveRange: &codeRange, in: NSRange(location: 0, length: text.length)) != nil {
-                guard link.url.isFileURL, codeRange == link.range else { continue }
-            }
-            text.addAttribute(.link, value: link.url, range: link.range)
+        let whole = NSRange(location: 0, length: text.length)
+        for (range, url) in webLinks(in: text.string) {
+            guard text.attribute(.link, at: range.location, effectiveRange: nil) == nil,
+                  text.attribute(.codeBlock, at: range.location, effectiveRange: nil) == nil,
+                  text.attribute(.inlineCode, at: range.location, effectiveRange: nil) == nil else { continue }
+            text.addAttribute(.link, value: url, range: range)
+        }
+        let string = text.string as NSString
+        text.enumerateAttribute(.inlineCode, in: whole) { value, range, _ in
+            guard value != nil else { return }
+            let code = string.substring(with: range)
+            guard code.hasPrefix("/") || code.hasPrefix("~/"), !code.contains("\n") else { return }
+            let path = (code as NSString).expandingTildeInPath
+            guard fileExists(path) else { return }
+            text.addAttribute(.link, value: URL(fileURLWithPath: path), range: range)
         }
     }
 
-    /// Your message with its web addresses and file paths clickable.
-    static func linkedPlainText(_ source: String, fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> AttributedString {
+    /// Your message with its web addresses clickable.
+    static func linkedPlainText(_ source: String) -> AttributedString {
         var text = AttributedString(source)
-        for link in LinkFinder.links(in: source, fileExists: fileExists) {
-            guard let range = Range(link.range, in: source), let linkRange = Range(range, in: text) else { continue }
-            text[linkRange].link = link.url
+        for (range, url) in webLinks(in: source) {
+            guard let range = Range(range, in: source), let linkRange = Range(range, in: text) else { continue }
+            text[linkRange].link = url
         }
         return text
+    }
+
+    private static func webLinks(in text: String) -> [(NSRange, URL)] {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
+        return detector.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).compactMap { match in
+            match.url.flatMap { $0.isFileURL ? nil : (match.range, $0) }
+        }
     }
 }
