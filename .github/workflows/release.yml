@@ -57,8 +57,8 @@ jobs:
             [[ -n "${!name}" ]] || { echo "$name is required" >&2; exit 1; }
           done
 
-          keychain="$RUNNER_TEMP/floater-signing.keychain-db"
-          certificate="$RUNNER_TEMP/floater-certificate.p12"
+          keychain="$RUNNER_TEMP/chatter-signing.keychain-db"
+          certificate="$RUNNER_TEMP/chatter-certificate.p12"
           trap 'rm -f "$certificate"' EXIT
           printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$certificate"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
@@ -74,7 +74,7 @@ jobs:
         run: make release VERSION="$VERSION" CODE_SIGNING_IDENTITY="$APP_CERTIFICATE"
 
       - name: Prepare release notes
-        run: Scripts/release-notes.sh "$TAG" > "dist/Floater-$VERSION.md"
+        run: Scripts/release-notes.sh "$TAG" > "dist/Chatter-$VERSION.md"
 
       - name: Generate signed update feed
         env:
@@ -98,18 +98,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           assets=(
-            "dist/Floater-$VERSION.dmg"
-            "dist/Floater-$VERSION-SHA256SUMS"
+            "dist/Chatter-$VERSION.dmg"
+            "dist/Chatter-$VERSION-SHA256SUMS"
             "dist/appcast.xml"
           )
-          notes="dist/Floater-$VERSION.md"
+          notes="dist/Chatter-$VERSION.md"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
-            gh release edit "$TAG" --title "Floater $TAG" --notes-file "$notes"
+            gh release edit "$TAG" --title "Chatter $TAG" --notes-file "$notes"
           else
             gh release create "$TAG" "${assets[@]}" \
-              --title "Floater $TAG" \
+              --title "Chatter $TAG" \
               --notes-file "$notes" \
               --verify-tag
           fi

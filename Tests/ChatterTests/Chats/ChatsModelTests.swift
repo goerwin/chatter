@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import Floater
+@testable import Chatter
 
 @MainActor
 final class ChatsModelTests: XCTestCase {

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
-@testable import Floater
+@testable import Chatter
 
 /// A provider whose reply the test streams step by step.
 @MainActor

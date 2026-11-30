@@ -1,10 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-FLOATER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-FLOATER_APP_BUNDLE="$FLOATER_ROOT_DIR/build/Floater.app"
+CHATTER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+CHATTER_APP_BUNDLE="$CHATTER_ROOT_DIR/build/Chatter.app"
 
-/usr/bin/killall -TERM Floater >/dev/null 2>&1 || true
-"$FLOATER_ROOT_DIR/Scripts/build-app.sh" debug
+/usr/bin/killall -TERM Chatter >/dev/null 2>&1 || true
+"$CHATTER_ROOT_DIR/Scripts/build-app.sh" debug
 
-/usr/bin/open -n "$FLOATER_APP_BUNDLE"
+/usr/bin/open -n "$CHATTER_APP_BUNDLE"

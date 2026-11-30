@@ -1,11 +1,11 @@
 import XCTest
-@testable import Floater
+@testable import Chatter
 
 @MainActor
 final class LlamaCPPProviderTests: XCTestCase {
     func testInstalledGemmaAcceptsSlashesAndQuotedTextInConversationHistory() async throws {
-        guard ProcessInfo.processInfo.environment["FLOATER_TEST_GEMMA"] == "1" else {
-            throw XCTSkip("Set FLOATER_TEST_GEMMA=1 to test the installed model.")
+        guard ProcessInfo.processInfo.environment["CHATTER_TEST_GEMMA"] == "1" else {
+            throw XCTSkip("Set CHATTER_TEST_GEMMA=1 to test the installed model.")
         }
         var response = ""
         try await LlamaCPPProvider().generate(messages: [
@@ -34,8 +34,8 @@ final class LlamaCPPProviderTests: XCTestCase {
     }
 
     func testInstalledGemmaRejectsOversizedContextWithoutDiscardingIt() async throws {
-        guard ProcessInfo.processInfo.environment["FLOATER_TEST_GEMMA"] == "1" else {
-            throw XCTSkip("Set FLOATER_TEST_GEMMA=1 to test the installed model.")
+        guard ProcessInfo.processInfo.environment["CHATTER_TEST_GEMMA"] == "1" else {
+            throw XCTSkip("Set CHATTER_TEST_GEMMA=1 to test the installed model.")
         }
         do {
             try await LlamaCPPProvider().generate(messages: [ChatMessage(role: .user, content: String(repeating: "hello ", count: 12000))]) { _ in }
@@ -45,8 +45,8 @@ final class LlamaCPPProviderTests: XCTestCase {
     }
 
     func testInstalledGemmaRemembersEarlierTurns() async throws {
-        guard ProcessInfo.processInfo.environment["FLOATER_TEST_GEMMA"] == "1" else {
-            throw XCTSkip("Set FLOATER_TEST_GEMMA=1 to test the installed model.")
+        guard ProcessInfo.processInfo.environment["CHATTER_TEST_GEMMA"] == "1" else {
+            throw XCTSkip("Set CHATTER_TEST_GEMMA=1 to test the installed model.")
         }
         let provider = LlamaCPPProvider()
         var response = ""
@@ -86,8 +86,8 @@ final class LlamaCPPProviderTests: XCTestCase {
     }
 
     func testInstalledGemmaTransformsTextWithoutGeneratingAThoughtChannel() async throws {
-        guard ProcessInfo.processInfo.environment["FLOATER_TEST_GEMMA"] == "1" else {
-            throw XCTSkip("Set FLOATER_TEST_GEMMA=1 to test the installed runtime and cached model.")
+        guard ProcessInfo.processInfo.environment["CHATTER_TEST_GEMMA"] == "1" else {
+            throw XCTSkip("Set CHATTER_TEST_GEMMA=1 to test the installed runtime and cached model.")
         }
         let runtime = "/opt/homebrew/bin/llama-completion"
         let snapshots = FileManager.default.homeDirectoryForCurrentUser

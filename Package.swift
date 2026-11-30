@@ -2,23 +2,23 @@
 import PackageDescription
 
 let package = Package(
-    name: "Floater",
+    name: "Chatter",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "Floater", targets: ["Floater"])
+        .executable(name: "Chatter", targets: ["Chatter"])
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0")
     ],
     targets: [
         .executableTarget(
-            name: "Floater",
+            name: "Chatter",
             dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
             ]
         ),
-        .testTarget(name: "FloaterTests", dependencies: ["Floater"])
+        .testTarget(name: "ChatterTests", dependencies: ["Chatter"])
     ],
     swiftLanguageModes: [.v6]
 )

@@ -1,7 +1,7 @@
-# Floater
+# Chatter
 
 <p align="center">
-  <img src="Resources/Generated/readme-icon.png" width="128" alt="Floater icon">
+  <img src="Resources/Generated/readme-icon.png" width="128" alt="Chatter icon">
 </p>
 
 A native macOS chat app for local AI models. Choose Gemma 4 E4B or Apple Intelligence.
@@ -15,7 +15,7 @@ Requires macOS 26 or later. Gemma uses llama.cpp; Apple Intelligence requires a 
 - **Composer:** Return sends, Shift+Return adds a new line. Stop interrupts a reply, and Retry replaces a stopped or failed one.
 - **Markdown:** replies format headings, lists, links, quotes, tables, and code. Copy keeps the original Markdown.
 - **Models:** pick the model from the toolbar. It applies to the next reply.
-- **Updates:** use **Floater > Check for Updates...**.
+- **Updates:** use **Chatter > Check for Updates...**.
 
 ## Build and run
 
@@ -37,7 +37,7 @@ Gemma 4 E4B is selected by default. Install its runner with Homebrew:
 brew install llama.cpp
 ```
 
-The first Gemma request downloads Google's official 4-bit E4B model (about 5.2 GB) to the Hugging Face cache. Later requests use the cached model offline. Floater runs `llama-completion` for each request and releases it afterward; no background server stays running. Only the final answer appears in the result.
+The first Gemma request downloads Google's official 4-bit E4B model (about 5.2 GB) to the Hugging Face cache. Later requests use the cached model offline. Chatter runs `llama-completion` for each request and releases it afterward; no background server stays running. Only the final answer appears in the result.
 
 Switch models from the toolbar picker. The choice applies to the next reply, including follow-ups in existing chats.
 
@@ -49,10 +49,10 @@ Install the app in `/Applications` with `make install`, which uses the shared in
 
 Run `make release-patch`, `make release-minor`, or `make release-major` to preview and confirm a version tag push. Keep the working tree clean first. You can also run **Release** from the GitHub Actions tab with a tag.
 
-Pushing a `vMAJOR.MINOR.PATCH` tag publishes `Floater-<version>.dmg`, `Floater-<version>-SHA256SUMS`, and the signed Sparkle `appcast.xml`. Verify the DMG with `shasum -c Floater-<version>-SHA256SUMS`.
+Pushing a `vMAJOR.MINOR.PATCH` tag publishes `Chatter-<version>.dmg`, `Chatter-<version>-SHA256SUMS`, and the signed Sparkle `appcast.xml`. Verify the DMG with `shasum -c Chatter-<version>-SHA256SUMS`.
 
 GitHub Actions needs the repository secrets `MAC_APP_CERTIFICATE`, `MAC_BUILD_CERTIFICATE_BASE64`, `MAC_BUILD_CERTIFICATE_BASE64_PASSWORD`, and `SPARKLE_PRIVATE_KEY` to publish releases. The Sparkle key must match `SUPublicEDKey` in `Resources/Info.plist`, shared with Key Remapper.
 
 ## License
 
-[MIT](LICENSE). The Floater name and original artwork are reserved.
+[MIT](LICENSE). The Chatter name and original artwork are reserved.

@@ -4,7 +4,7 @@ VERSION ?= 0.0.0
 CONFIGURATION ?= release
 BUILD_DIR ?= build
 DIST_DIR ?= dist
-APP_BUNDLE := $(BUILD_DIR)/Floater.app
+APP_BUNDLE := $(BUILD_DIR)/Chatter.app
 SPM_SCRATCH_DIR := .build/SwiftPM
 SPM_CACHE_DIR := .build/spm-cache
 SPM_CONFIG_DIR := .build/spm-config
@@ -27,8 +27,8 @@ help:
 		'make test          Run the Swift test suite' \
 		'make dev-app       Quit, rebuild, and launch the local app without tests' \
 		'make assets        Regenerate app and README icons from the source SVG' \
-		'make build         Build Floater.app' \
-		'make install       Install Floater.app in /Applications' \
+		'make build         Build Chatter.app' \
+		'make install       Install Chatter.app in /Applications' \
 		'make release       Build a versioned release DMG' \
 		'make release-patch Create and push the next patch release tag' \
 		'make release-minor Create and push the next minor release tag' \
@@ -42,7 +42,7 @@ assets:
 	python3 Scripts/generate-assets.py
 
 build:
-	FLOATER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh "$(CONFIGURATION)"
+	CHATTER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh "$(CONFIGURATION)"
 
 dev-app:
 	bash Scripts/dev.sh
@@ -52,9 +52,9 @@ install:
 
 release:
 	@mkdir -p "$(DIST_DIR)"
-	FLOATER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh release
+	CHATTER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh release
 	DIST_DIR="$(DIST_DIR)" Scripts/make-dmg.sh "$(APP_BUNDLE)"
-	cd "$(DIST_DIR)" && shasum -a 256 "Floater-$(VERSION).dmg" > "Floater-$(VERSION)-SHA256SUMS"
+	cd "$(DIST_DIR)" && shasum -a 256 "Chatter-$(VERSION).dmg" > "Chatter-$(VERSION)-SHA256SUMS"
 
 release-patch:
 	Scripts/release.sh patch

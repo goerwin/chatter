@@ -1,12 +1,12 @@
 import FoundationModels
 import XCTest
-@testable import Floater
+@testable import Chatter
 
 @MainActor
 final class FoundationModelsProviderTests: XCTestCase {
     func testAppleIntelligenceRemembersEarlierMessages() async throws {
-        guard ProcessInfo.processInfo.environment["FLOATER_TEST_APPLE"] == "1" else {
-            throw XCTSkip("Set FLOATER_TEST_APPLE=1 to test Apple Intelligence.")
+        guard ProcessInfo.processInfo.environment["CHATTER_TEST_APPLE"] == "1" else {
+            throw XCTSkip("Set CHATTER_TEST_APPLE=1 to test Apple Intelligence.")
         }
         guard case .available = SystemLanguageModel.default.availability else {
             throw XCTSkip("Apple Intelligence is not ready on this Mac.")

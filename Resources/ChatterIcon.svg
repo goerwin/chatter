@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <title>Floater - Floating panel</title>
+  <title>Chatter</title>
   <defs>
     <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
       <stop stop-color="#529bff"/>
@@ -17,7 +17,7 @@
     <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%">
       <feDropShadow dx="0" dy="26" stdDeviation="24" flood-color="#152965" flood-opacity="0.28"/>
     </filter>
-    <symbol id="floater-star" viewBox="0 0 108 108">
+    <symbol id="chatter-star" viewBox="0 0 108 108">
       <path d="M54 0C60 34 74 48 108 54C74 60 60 74 54 108C48 74 34 60 0 54C34 48 48 34 54 0Z"/>
     </symbol>
   </defs>
@@ -30,6 +30,6 @@
     <circle cx="334" cy="308" r="10" fill="#527bbc" fill-opacity="0.5"/>
     <circle cx="366" cy="308" r="10" fill="#527bbc" fill-opacity="0.3"/>
     <path d="M344 446H520M344 512H658" fill="none" stroke="#668dcc" stroke-opacity="0.7" stroke-width="26" stroke-linecap="round"/>
-    <use href="#floater-star" x="624" y="386" width="108" height="108" fill="#3c65d5"/>
+    <use href="#chatter-star" x="624" y="386" width="108" height="108" fill="#3c65d5"/>
   </g>
 </svg>

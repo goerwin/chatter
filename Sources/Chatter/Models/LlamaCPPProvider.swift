@@ -6,7 +6,7 @@ final class LlamaCPPProvider: AIProvider {
     static let repository = "google/gemma-4-E4B-it-qat-q4_0-gguf"
     static let modelFile = "gemma-4-E4B_q4_0-it.gguf"
     private static let endMarker = " [end of text]"
-    private static let logger = Logger(subsystem: "com.goerwin.Floater", category: "ModelRunner")
+    private static let logger = Logger(subsystem: "com.goerwin.Chatter", category: "ModelRunner")
     // Gemma's text-only format omits the token that enables thinking.
     private static let chatTemplate = #"""
     {{- bos_token -}}

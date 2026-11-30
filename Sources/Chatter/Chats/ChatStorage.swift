@@ -11,7 +11,7 @@ struct FileChatStorage: ChatStorage {
     let fileURL: URL
 
     static let `default` = FileChatStorage(
-        fileURL: URL.applicationSupportDirectory.appending(path: "Floater/chats.json")
+        fileURL: URL.applicationSupportDirectory.appending(path: "Chatter/chats.json")
     )
 
     func load() throws -> [Chat] {

@@ -25,21 +25,21 @@ def generate(source, output):
     if icon.tag != f"{{{SVG_NAMESPACE}}}svg" or icon.get("viewBox") != "0 0 1024 1024":
         raise ValueError("The source must be a 1024 x 1024 SVG with viewBox='0 0 1024 1024'.")
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="floater-icons-") as temporary:
-        iconset = Path(temporary) / "Floater.iconset"
+    with tempfile.TemporaryDirectory(prefix="chatter-icons-") as temporary:
+        iconset = Path(temporary) / "Chatter.iconset"
         iconset.mkdir()
         for points in (16, 32, 128, 256, 512):
             for scale in (1, 2):
                 suffix = "@2x" if scale == 2 else ""
                 render(source, iconset / f"icon_{points}x{points}{suffix}.png", points * scale)
-        subprocess.run(["iconutil", "--convert", "icns", "--output", str(output / "Floater.icns"), str(iconset)], check=True)
+        subprocess.run(["iconutil", "--convert", "icns", "--output", str(output / "Chatter.icns"), str(iconset)], check=True)
     render(source, output / "readme-icon.png", 256)
     print(f"Generated app and README icons in {output}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=ROOT / "Resources/FloaterIcon.svg")
+    parser.add_argument("--source", type=Path, default=ROOT / "Resources/ChatterIcon.svg")
     parser.add_argument("--output", type=Path, default=ROOT / "Resources/Generated")
     arguments = parser.parse_args()
     if not arguments.source.is_file():

@@ -1,6 +1,6 @@
 # Branding assets
 
-`Resources/FloaterIcon.svg` is the single source of truth for the app and README
+`Resources/ChatterIcon.svg` is the single source of truth for the app and README
 icons. It contains the blue floating panel artwork and its star.
 
 ## Regenerate
@@ -17,7 +17,7 @@ After editing the source, regenerate and include the generated changes.
 
 The generator produces:
 
-- `Floater.icns`, containing all ten required macOS icon sizes.
+- `Chatter.icns`, containing all ten required macOS icon sizes.
 - A 256-pixel README icon.
 
 Every icon size renders directly from the SVG. Intermediate PNG sizes are

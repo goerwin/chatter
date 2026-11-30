@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import Floater
+@testable import Chatter
 
 @MainActor
 final class ConversationViewTests: XCTestCase {

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -ne 1 || ! -d "$1" ]]; then
-    echo "Usage: Scripts/make-dmg.sh <Floater.app>" >&2
+    echo "Usage: Scripts/make-dmg.sh <Chatter.app>" >&2
     exit 2
 fi
 
@@ -14,7 +14,7 @@ VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_
 DMG_PATH="$DIST_DIR/$BUNDLE_NAME-$VERSION.dmg"
 
 mkdir -p "$DIST_DIR"
-STAGING="$(mktemp -d "${TMPDIR:-/tmp}/floater-dmg.XXXXXX")"
+STAGING="$(mktemp -d "${TMPDIR:-/tmp}/chatter-dmg.XXXXXX")"
 trap 'rm -rf "$STAGING"' EXIT
 
 ditto "$APP_SOURCE" "$STAGING/$APP_NAME"

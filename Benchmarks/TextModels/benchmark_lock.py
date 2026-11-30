@@ -6,7 +6,7 @@ from pathlib import Path
 
 @contextmanager
 def benchmark_lock():
-    with (Path(tempfile.gettempdir()) / "floater-model-benchmark.lock").open("a") as handle:
+    with (Path(tempfile.gettempdir()) / "chatter-model-benchmark.lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         try:
             yield

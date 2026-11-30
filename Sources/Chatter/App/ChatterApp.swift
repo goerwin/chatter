@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct FloaterApp: App {
+struct ChatterApp: App {
     @State private var settings: ModelSettings
     @State private var chats: ChatsModel
     @StateObject private var updateChecker = UpdateChecker()
@@ -15,7 +15,7 @@ struct FloaterApp: App {
     }
 
     var body: some Scene {
-        Window("Floater", id: Self.windowID) {
+        Window("Chatter", id: Self.windowID) {
             ChatsView(model: chats, settings: settings)
         }
         .defaultSize(width: 1000, height: 700)
@@ -40,7 +40,7 @@ private struct NewChatButton: View {
     var body: some View {
         Button("New Chat") {
             model.newChat()
-            openWindow(id: FloaterApp.windowID)
+            openWindow(id: ChatterApp.windowID)
         }
         .keyboardShortcut("n")
     }

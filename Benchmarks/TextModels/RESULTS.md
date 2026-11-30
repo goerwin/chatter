@@ -4,7 +4,7 @@ Keep **Gemma 4 E4B QAT** as the model. For this Mac and this workload, **llama.c
 
 The MLX QAT conversion scored 67/72 and the existing official GGUF scored 66/72 in this small manual review. Both had one serious failure across the 36 baseline cases; the one-point difference came from a translation nuance. That is too small a difference to establish a meaningful quality advantage. The other general-purpose candidates made more serious task or meaning errors.
 
-The most useful next change is to disable reasoning correctly in Floater's existing llama.cpp invocation. Keeping a model loaded could reduce subsequent delays further, but is a separate implementation decision. **This experiment did not change, close, or restart Floater.**
+The most useful next change is to disable reasoning correctly in Chatter's existing llama.cpp invocation. Keeping a model loaded could reduce subsequent delays further, but is a separate implementation decision. **This experiment did not change, close, or restart Chatter.**
 
 ## Quality and loaded-model speed
 

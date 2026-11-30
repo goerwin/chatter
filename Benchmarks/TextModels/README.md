@@ -2,7 +2,7 @@
 
 Tested on November 14, 2026, on an Apple M3 Pro with 18 GiB unified memory and 11 CPU cores. Software versions are recorded in [environment.json](environment.json).
 
-This directory contains standalone CLI experiments. It does not change Floater's model provider, prompts, or running app. No persistent service is installed or started.
+This directory contains standalone CLI experiments. It does not change Chatter's model provider, prompts, or running app. No persistent service is installed or started.
 
 ## Test method
 
@@ -66,7 +66,7 @@ GPU access is required for MLX even during import; an execution sandbox that hid
 
 In Homebrew llama.cpp build b12359, `llama-completion --reasoning off` still produced thought-channel tokens in this experiment. The completion path does not pass the configured template kwargs into its initial `common_chat_templates_apply` call. The localhost server benchmark does pass `enable_thinking: false`, and its outputs contain no reasoning.
 
-For the fair fresh-process comparison, the supplied Gemma QAT template was copied into a temporary benchmark file, with `{%- set enable_thinking = false -%}` prepended. The completion CLI then used `--chat-template-file` to load that copy. It processed the same 217-token caller prompt as MLX and stopped generating reasoning. This changes runtime formatting only; it does not edit the user's prompt or Floater.
+For the fair fresh-process comparison, the supplied Gemma QAT template was copied into a temporary benchmark file, with `{%- set enable_thinking = false -%}` prepended. The completion CLI then used `--chat-template-file` to load that copy. It processed the same 217-token caller prompt as MLX and stopped generating reasoning. This changes runtime formatting only; it does not edit the user's prompt or Chatter.
 
 `cli-llamacpp-e4b-thinking.jsonl` preserves the flag-only run, which still thought. `cli-llamacpp-e4b.jsonl` is the corrected no-thinking run. The observed flag-only delay must not be attributed to the runtime alone.
 
