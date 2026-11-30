@@ -134,6 +134,7 @@ enum ResponseMarkdown {
         }
         padCodeBlocks(result)
         colorCodeBlocks(result)
+        linkBareAddresses(in: result)
         // Keep plain-text replies' final line breaks when Markdown consumes them.
         let trailing = source.reversed().prefix { $0 == "\n" }.count
         let renderedTrailing = result.string.reversed().prefix { $0 == "\n" }.count
@@ -179,5 +180,28 @@ enum ResponseMarkdown {
                 }
             }
         }
+    }
+
+    /// Makes web addresses written as plain text clickable, outside code.
+    static func linkBareAddresses(in text: NSMutableAttributedString) {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return }
+        for match in detector.matches(in: text.string, range: NSRange(location: 0, length: text.length)) {
+            guard let url = match.url,
+                  text.attribute(.link, at: match.range.location, effectiveRange: nil) == nil,
+                  text.attribute(.codeBlock, at: match.range.location, effectiveRange: nil) == nil,
+                  text.attribute(.inlineCode, at: match.range.location, effectiveRange: nil) == nil else { continue }
+            text.addAttribute(.link, value: url, range: match.range)
+        }
+    }
+
+    /// Your message with its web addresses clickable.
+    static func linkedPlainText(_ source: String) -> AttributedString {
+        var text = AttributedString(source)
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return text }
+        for match in detector.matches(in: source, range: NSRange(location: 0, length: (source as NSString).length)) {
+            guard let url = match.url, let range = Range(match.range, in: source), let linkRange = Range(range, in: text) else { continue }
+            text[linkRange].link = url
+        }
+        return text
     }
 }

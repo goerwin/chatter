@@ -14,11 +14,13 @@ extension Shortcut {
 
 extension ThemeColor {
     /// Follows the window's light or dark appearance.
-    var color: Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
+    var color: Color { Color(nsColor: nsColor) }
+
+    var nsColor: NSColor {
+        NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        })
+        }
     }
 }
 

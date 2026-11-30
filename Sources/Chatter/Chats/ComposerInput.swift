@@ -9,6 +9,8 @@ struct ComposerInput: NSViewRepresentable {
     let focusRequest: AnyHashable?
     var minimumLines = 2
     var maximumLines = 10
+    /// Whether you're typing here (the text view has keyboard focus).
+    var onFocusChange: (Bool) -> Void = { _ in }
     let onSubmit: () -> Void
 
     static let identifier = NSUserInterfaceItemIdentifier("composer")
@@ -50,6 +52,13 @@ struct ComposerInput: NSViewRepresentable {
         context.coordinator.input = self
         guard let view = scroll.documentView as? InputTextView else { return }
         view.onSubmit = onSubmit
+        view.onFocusChange = onFocusChange
+        // The cursor and selected text use the accent color.
+        let accent = context.environment.accent ?? .controlAccentColor
+        if view.insertionPointColor != accent {
+            view.insertionPointColor = accent
+            view.selectedTextAttributes = [.backgroundColor: accent.withAlphaComponent(0.3)]
+        }
         if view.string != text {
             view.string = text
             scroll.needsLayout = true
@@ -129,6 +138,19 @@ private final class InputScrollView: NSScrollView {
 private final class InputTextView: NSTextView {
     var wantsFocus = true
     var onSubmit: (() -> Void)?
+    var onFocusChange: (Bool) -> Void = { _ in }
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { DispatchQueue.main.async { [weak self] in self?.onFocusChange(true) } }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted { DispatchQueue.main.async { [weak self] in self?.onFocusChange(false) } }
+        return accepted
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

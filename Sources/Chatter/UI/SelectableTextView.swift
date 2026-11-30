@@ -139,6 +139,22 @@ final class SelectableTextView: NSTextView {
         }
     }
 
+    private var accent: NSColor?
+
+    /// Selected text uses the accent color.
+    func useAccent(_ color: NSColor?) {
+        guard color != accent else { return }
+        accent = color
+        selectedTextAttributes = [.backgroundColor: (color ?? .controlAccentColor).withAlphaComponent(0.3)]
+    }
+
+    /// Links open with macOS: web pages in your browser, images, videos and files in
+    /// their default apps.
+    override func clicked(onLink link: Any, at charIndex: Int) {
+        let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:))
+        if let url { NSWorkspace.shared.open(url) }
+    }
+
     /// Read-only text never scrolls its selection into view. Setting the text would
     /// otherwise scroll the whole chat away from the latest message.
     override func scrollRangeToVisible(_ range: NSRange) {}

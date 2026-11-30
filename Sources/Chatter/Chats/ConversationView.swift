@@ -166,13 +166,15 @@ private struct Composer: View {
     @Bindable var model: ChatsModel
     let models: [ModelEntry]
     let onManageModels: () -> Void
+    /// You're typing in the composer: its border shows the accent.
+    @State private var isTyping = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(model.queuedMessages) { message in
                 QueuedMessageRow(text: message.content) { model.removeQueued(message.id) }
             }
-            ComposerInput(text: $model.draft, focusRequest: model.selectedChatID, onSubmit: { model.send() })
+            ComposerInput(text: $model.draft, focusRequest: model.selectedChatID, onFocusChange: { isTyping = $0 }, onSubmit: { model.send() })
                 .overlay(alignment: .topLeading) {
                     if model.draft.isEmpty {
                         Text("Ask anything")
@@ -197,7 +199,15 @@ private struct Composer: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
         .background(Palette.surface, in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.border) }
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(isTyping ? AnyShapeStyle(.tint.opacity(0.55)) : AnyShapeStyle(Palette.border), lineWidth: isTyping ? 1.5 : 1)
+        }
+        .background {
+            // A faint glow of the accent just outside the border while you type.
+            RoundedRectangle(cornerRadius: 21).stroke(.tint.opacity(isTyping ? 0.3 : 0), lineWidth: 3).blur(radius: 3)
+        }
+        .animation(.easeOut(duration: 0.15), value: isTyping)
         .frame(maxWidth: readableWidth)
         .padding(.horizontal, 24)
         .padding(.bottom, 16)

@@ -18,6 +18,7 @@ struct MarkdownText: NSViewRepresentable {
 
     func updateNSView(_ view: SelectableTextView, context: Context) {
         view.pasteboard = context.environment.pasteboard
+        view.useAccent(context.environment.accent)
         view.focusedCodeBlock = focusedCodeBlock
         view.pressFocusedCodeButton(codeActivation)
         if view.update(source, rendersMarkdown: true) { view.invalidateIntrinsicContentSize() }
@@ -30,6 +31,10 @@ struct MarkdownText: NSViewRepresentable {
 }
 
 extension EnvironmentValues {
+    /// The accent for AppKit text views (their cursor and selected text), which don't
+    /// follow SwiftUI's tint. Nil: the system accent.
+    @Entry var accent: NSColor? = nil
+
     /// Where copy buttons write. Tests use their own so they never touch the real clipboard.
     @Entry var pasteboard: NSPasteboard = .general
 }

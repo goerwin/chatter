@@ -122,4 +122,16 @@ final class ResponseMarkdownTests: XCTestCase {
         buttons[1].performClick(nil)
         XCTAssertEqual(pasteboard.string(forType: .string), "echo done")
     }
+
+    func testBareAddressesBecomeLinksOutsideCode() {
+        let rendered = ResponseMarkdown.render("See https://example.com/docs for more.\n\n`https://inline.example`\n\n```\ncurl https://code.example\n```", style: .body)
+        let text = rendered.string as NSString
+        let link = rendered.attribute(.link, at: text.range(of: "https://example.com/docs").location, effectiveRange: nil) as? URL
+        XCTAssertEqual(link?.absoluteString, "https://example.com/docs")
+        XCTAssertNil(rendered.attribute(.link, at: text.range(of: "https://inline.example").location, effectiveRange: nil))
+        XCTAssertNil(rendered.attribute(.link, at: text.range(of: "https://code.example").location, effectiveRange: nil))
+
+        let mine = ResponseMarkdown.linkedPlainText("Read https://example.com please")
+        XCTAssertEqual(mine.runs.compactMap(\.link).map(\.absoluteString), ["https://example.com"])
+    }
 }

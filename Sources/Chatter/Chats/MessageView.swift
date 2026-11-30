@@ -60,7 +60,7 @@ struct MessageView: View {
     }
 
     private var userBubble: some View {
-        Text(verbatim: message.content)
+        Text(ResponseMarkdown.linkedPlainText(message.content))
             .font(.system(size: ReadingTextStyle.body.fontSize))
             .lineSpacing(ReadingTextStyle.body.lineSpacing)
             .textSelection(.enabled)

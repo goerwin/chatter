@@ -41,6 +41,7 @@ struct ChatsView: View {
         .navigationTitle(model.selectedChat?.title ?? "New Chat")
         .background(ThinScrollers(trigger: [AnyHashable(model.selectedChatID), AnyHashable(model.chats.count)]))
         .tint(settings.config.accentColor?.color)
+        .environment(\.accent, settings.config.accentColor?.nsColor)
         .frame(minWidth: 640, minHeight: 420)
         .alert("Settings weren't applied", isPresented: .constant(settings.error != nil)) {
             Button("Open Settings") {
