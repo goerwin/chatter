@@ -62,7 +62,9 @@ private struct MessageList: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            // Lazy: only messages near the screen are laid out, so resizing the window or
+            // the sidebar stays smooth in long chats.
+            LazyVStack(alignment: .leading, spacing: 10) {
                 ForEach(messages) { message in
                     let isFocused = keyboardMessageID == message.id
                     MessageView(

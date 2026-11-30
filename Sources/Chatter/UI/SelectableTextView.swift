@@ -62,6 +62,7 @@ final class SelectableTextView: NSTextView {
         } else {
             storage.setAttributedString(NSAttributedString(string: text, attributes: attributes))
         }
+        measurements.removeAll()
         needsLayout = true
         return true
     }
@@ -181,7 +182,19 @@ final class SelectableTextView: NSTextView {
         showCodeButton(at: hoverPoint)
     }
 
+    /// Sizes already measured for the current text, by width. SwiftUI asks for the same
+    /// width many times while it lays out, and re-measuring would redo all the text layout.
+    private var measurements: [CGFloat: NSSize] = [:]
+
     func measuredSize(width: CGFloat) -> NSSize {
+        if let cached = measurements[width] { return cached }
+        let size = measure(width: width)
+        if measurements.count > 8 { measurements.removeAll() }
+        measurements[width] = size
+        return size
+    }
+
+    private func measure(width: CGFloat) -> NSSize {
         guard let container = textContainer, let layout = layoutManager else { return NSSize(width: width, height: 18) }
         if frame.width != width { setFrameSize(NSSize(width: width, height: frame.height)) }
         container.containerSize = NSSize(width: max(1, width - textContainerInset.width * 2), height: .greatestFiniteMagnitude)

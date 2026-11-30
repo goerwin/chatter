@@ -1,6 +1,16 @@
 import SwiftUI
 
 struct ChatsView: View {
+    /// Shows or hides the chat list at once. The sliding animation made the whole
+    /// conversation re-layout on every frame.
+    static func toggle(_ sidebar: Binding<NavigationSplitViewVisibility>) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            sidebar.wrappedValue = sidebar.wrappedValue == .detailOnly ? .all : .detailOnly
+        }
+    }
+
     let model: ChatsModel
     let settings: SettingsStore
     /// Whether the chat list shows (View › Toggle Sidebar).
@@ -18,6 +28,7 @@ struct ChatsView: View {
         NavigationSplitView(columnVisibility: sidebar) {
             ChatSidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             switch settings.config.layout {
             case .studio:
@@ -41,6 +52,14 @@ struct ChatsView: View {
             }
         }
         .navigationTitle(model.selectedChat?.title ?? "New Chat")
+        // The system's sidebar button (removed on the sidebar) slides it; this one is
+        // instant, like ⌘B.
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button("Toggle Sidebar", systemImage: "sidebar.left") { Self.toggle(sidebar) }
+                    .help("Toggle Sidebar")
+            }
+        }
         .background(ThinScrollers(trigger: [AnyHashable(model.selectedChatID), AnyHashable(model.chats.count)]))
         .accentStyle(settings.config)
         .frame(minWidth: 640, minHeight: 420)

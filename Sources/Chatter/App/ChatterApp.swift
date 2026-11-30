@@ -57,9 +57,7 @@ struct ChatterApp: App {
                 NewChatButton(model: chats, shortcut: settings.config.keyboardShortcut(for: .newChat))
             }
             CommandGroup(before: .sidebar) {
-                Button(Command.toggleSidebar.name) {
-                    withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly }
-                }
+                Button(Command.toggleSidebar.name) { ChatsView.toggle($sidebar) }
                 .keyboardShortcut(settings.config.keyboardShortcut(for: .toggleSidebar))
             }
             CommandMenu("Chat") {
