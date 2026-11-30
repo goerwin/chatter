@@ -34,8 +34,9 @@ enum ResponseMarkdown {
                 switch component.kind {
                 case .header(let level):
                     font = .systemFont(ofSize: style.fontSize + CGFloat(max(1, 5 - level)) * 2, weight: .semibold)
-                case .codeBlock:
+                case .codeBlock(let languageHint):
                     isCode = true
+                    attributes[.codeLanguage] = languageHint ?? ""
                     font = .monospacedSystemFont(ofSize: style.fontSize - 1, weight: .regular)
                     attributes[.codeBlock] = component.identity
                     paragraph.headIndent += codeBlockPadding
@@ -132,6 +133,7 @@ enum ResponseMarkdown {
             previous = intent
         }
         padCodeBlocks(result)
+        colorCodeBlocks(result)
         // Keep plain-text replies' final line breaks when Markdown consumes them.
         let trailing = source.reversed().prefix { $0 == "\n" }.count
         let renderedTrailing = result.string.reversed().prefix { $0 == "\n" }.count
@@ -153,6 +155,28 @@ enum ResponseMarkdown {
                     .mutableCopy() as? NSMutableParagraphStyle else { continue }
                 if isFirst { style.paragraphSpacingBefore = codeBlockPadding - 2 } else { style.paragraphSpacing = codeBlockPadding - 2 }
                 text.addAttribute(.paragraphStyle, value: style, range: paragraphRange)
+            }
+        }
+    }
+
+    /// Colors each code block by its language ("ts", "py", "c", "md"...). Untagged blocks stay plain.
+    private static func colorCodeBlocks(_ text: NSMutableAttributedString) {
+        let string = text.string as NSString
+        text.enumerateAttribute(.codeLanguage, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let tag = value as? String, let language = CodeSyntax.Language(tag: tag) else { return }
+            var state = CodeSyntax.State()
+            string.enumerateSubstrings(in: range, options: [.byLines, .substringNotRequired]) { _, line, _, _ in
+                for span in CodeSyntax.line(string.substring(with: line), language: language, state: &state) {
+                    let color: NSColor = switch span.token {
+                    case .keyword: Palette.Code.keyword
+                    case .string: Palette.Code.string
+                    case .number: Palette.Code.number
+                    case .comment, .markup: Palette.Code.comment
+                    case .heading: Palette.Code.heading
+                    case .bracket(let depth): Palette.Code.brackets[depth % Palette.Code.brackets.count]
+                    }
+                    text.addAttribute(.foregroundColor, value: color, range: NSRange(location: line.location + span.range.location, length: span.range.length))
+                }
             }
         }
     }

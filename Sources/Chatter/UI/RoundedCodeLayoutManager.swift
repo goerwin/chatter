@@ -6,6 +6,8 @@ extension NSAttributedString.Key {
     static let inlineCode = NSAttributedString.Key("chatter.inlineCode")
     /// A code block, by its Markdown identity. Drawn as one rounded box, with a copy button.
     static let codeBlock = NSAttributedString.Key("chatter.codeBlock")
+    /// A code block's language tag, like "ts" (empty when it has none).
+    static let codeLanguage = NSAttributedString.Key("chatter.codeLanguage")
 }
 
 final class RoundedCodeLayoutManager: NSLayoutManager {
