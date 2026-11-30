@@ -1,17 +1,6 @@
 import AppKit
 import SwiftUI
 
-extension Shortcut {
-    var keyboardShortcut: KeyboardShortcut {
-        var flags: EventModifiers = []
-        if modifiers.contains(.command) { flags.insert(.command) }
-        if modifiers.contains(.control) { flags.insert(.control) }
-        if modifiers.contains(.option) { flags.insert(.option) }
-        if modifiers.contains(.shift) { flags.insert(.shift) }
-        return KeyboardShortcut(KeyEquivalent(Character(key)), modifiers: flags)
-    }
-}
-
 extension ThemeColor {
     /// Follows the window's light or dark appearance.
     var color: Color { Color(nsColor: nsColor) }

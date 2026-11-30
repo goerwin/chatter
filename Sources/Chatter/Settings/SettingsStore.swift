@@ -1,8 +1,6 @@
 import AppKit
 import Observation
 
-enum SettingsTab: Hashable { case general, models, shortcuts }
-
 /// The config file's settings, read again whenever the file changes. A bad file keeps
 /// the last good settings and shows what's wrong.
 @MainActor

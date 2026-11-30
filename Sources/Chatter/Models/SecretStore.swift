@@ -28,11 +28,16 @@ final class KeychainSecretStore: SecretStore {
         item[kSecValueData as String] = Data(value.utf8)
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else {
-            throw ChatGenerationError.failed(SecCopyErrorMessageString(status, nil) as String? ?? "Keychain error \(status)")
+            throw KeychainError(status: status)
         }
     }
 
     private func baseQuery(_ name: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: name]
     }
+}
+
+struct KeychainError: LocalizedError {
+    let status: OSStatus
+    var errorDescription: String? { SecCopyErrorMessageString(status, nil) as String? ?? "Keychain error \(status)" }
 }

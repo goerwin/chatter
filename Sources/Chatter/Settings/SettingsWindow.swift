@@ -47,8 +47,8 @@ struct SettingsWindow: View {
     }
 }
 
-extension SettingsTab: CaseIterable {
-    static let allCases: [SettingsTab] = [.general, .models, .shortcuts]
+enum SettingsTab: CaseIterable, Hashable {
+    case general, models, shortcuts
 
     var title: String {
         switch self {
