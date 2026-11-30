@@ -9,8 +9,6 @@ final class FoundationModelsProvider: AIProvider {
         self.instructions = instructions
     }
 
-    var preparationMessage: String { "Thinking with Apple Intelligence…" }
-
     func generate(
         messages: [ChatMessage],
         onUpdate: @MainActor (String) -> Void

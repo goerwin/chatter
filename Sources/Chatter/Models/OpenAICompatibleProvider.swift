@@ -10,8 +10,6 @@ final class OpenAICompatibleProvider: AIProvider {
     private let secrets: any SecretStore
     private let session: URLSession
 
-    var preparationMessage: String { "Loading \(model)…" }
-
     init(account: Account, model: String, instructions: String? = nil, secrets: any SecretStore, session: URLSession = .shared) {
         self.account = account
         self.model = model

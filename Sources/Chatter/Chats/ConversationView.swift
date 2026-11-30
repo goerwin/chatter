@@ -13,7 +13,7 @@ struct ConversationView: View {
     var body: some View {
         Group {
             if let chat = model.selectedChat, chat.messages.contains(where: { $0.status != .queued }) {
-                MessageList(chat: chat, model: model, onOpenSettings: onManageModels)
+                MessageList(chat: chat, model: model, models: models, onOpenSettings: onManageModels)
                     .id(chat.id)
             } else if models.isEmpty {
                 // Sending would only fail, so point to the one thing to do first.
@@ -60,6 +60,7 @@ struct ConversationView: View {
 private struct MessageList: View {
     let chat: Chat
     let model: ChatsModel
+    let models: [ModelEntry]
     let onOpenSettings: () -> Void
     @State private var position = ScrollPosition(idType: ChatMessage.ID.self)
     @State private var followsReply = true
@@ -79,6 +80,7 @@ private struct MessageList: View {
     private var messages: [ChatMessage] { chat.messages.filter { $0.status != .queued } }
 
     var body: some View {
+        let preparationMessage = model.modelSelection(of: chat).entry(in: models)?.preparationMessage ?? "Thinking…"
         ScrollView {
             // Lazy: only messages near the screen are laid out, so resizing the window or
             // the sidebar stays smooth in long chats.
@@ -93,7 +95,7 @@ private struct MessageList: View {
                     let isFocused = keyboardMessageID == message.id
                     MessageView(
                         message: message,
-                        preparationMessage: model.preparationMessage(for: chat),
+                        preparationMessage: preparationMessage,
                         isKeyboardFocused: isFocused,
                         focusedAction: isFocused ? keyboardAction.flatMap { MessageAction.all(for: message)[safe: $0] } : nil,
                         activation: isFocused ? activation : nil,

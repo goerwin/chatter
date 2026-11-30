@@ -14,8 +14,6 @@ final class ClaudeCodeProvider: AIProvider {
     private let instructions: String?
     private let executableURL: URL?
 
-    var preparationMessage: String { "Asking Claude Code…" }
-
     init(model: String, effort: Effort? = nil, instructions: String? = nil, executableURL: URL? = nil) {
         self.model = model
         self.effort = effort

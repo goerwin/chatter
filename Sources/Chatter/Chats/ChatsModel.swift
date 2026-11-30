@@ -87,7 +87,7 @@ final class ChatsModel {
     /// The selected chat's model and effort, or the new chat's. Choosing one also makes it
     /// the default for new chats.
     var selection: ModelSelection {
-        get { selectedChat.map { $0.model ?? lastSelection } ?? lastSelection }
+        get { selectedChat.map(modelSelection) ?? lastSelection }
         set {
             if let index = chats.firstIndex(where: { $0.id == selectedChatID }) {
                 chats[index].model = newValue
@@ -98,9 +98,9 @@ final class ChatsModel {
         }
     }
 
-    /// What a chat shows while its reply starts, like "Asking Claude Code…".
-    func preparationMessage(for chat: Chat) -> String {
-        makeProvider(chat.model ?? lastSelection, chat.instructions).preparationMessage
+    /// The model and effort a chat answers with: its own, or the one used last.
+    func modelSelection(of chat: Chat) -> ModelSelection {
+        chat.model ?? lastSelection
     }
 
     var canSend: Bool {
@@ -295,7 +295,7 @@ final class ChatsModel {
         guard let chat = chats.first(where: { $0.id == id }) else { return }
         let context = ChatMessage.context(chat.messages)
         // The chat's own model, even if another chat is selected by the time it answers.
-        let provider = makeProvider(chat.model ?? lastSelection, chat.instructions)
+        let provider = makeProvider(modelSelection(of: chat), chat.instructions)
         let reply = ChatMessage(role: .assistant, content: "", status: .generating)
         update(id) { $0.messages.append(reply) }
         generatingChatID = id

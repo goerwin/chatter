@@ -76,6 +76,16 @@ struct ModelEntry: Equatable, Hashable, Sendable {
     /// The name with its source, like "GoCode · Claude Opus 5.5", since two sources can have
     /// a model with the same name. Once when they're the same, like "Apple Intelligence".
     var fullName: String { name == source.title ? name : "\(source.title) · \(name)" }
+
+    /// What a reply shows while it starts, like "Asking Claude Code…".
+    var preparationMessage: String {
+        switch source {
+        case .claudeCode: "Asking Claude Code…"
+        case .appleIntelligence: "Thinking with Apple Intelligence…"
+        // Local servers load the model on its first message, which can take a while.
+        case .account(let account): account.kind == .openaiCompatible ? "Loading \(id)…" : "Thinking…"
+        }
+    }
 }
 
 /// The model and effort a chat uses. Each chat keeps its own.
