@@ -57,11 +57,7 @@ struct InstructionsStrip: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color(Palette.surface), in: .rect(cornerRadius: 10))
-        .overlay {
-            if isKeyboardFocused {
-                RoundedRectangle(cornerRadius: 10).strokeBorder(Color(accent ?? .controlAccentColor), lineWidth: 2)
-            }
-        }
+        .focusOutline(isKeyboardFocused, cornerRadius: 10, color: Color(accent ?? .controlAccentColor))
         .background {
             KeyArea(isExpanded: isExpanded, onFocusChange: { isKeyboardFocused = $0 }) { isExpanded.toggle() }
         }

@@ -14,9 +14,7 @@ extension View {
                 isSelected ? AnyShapeStyle(.tint.opacity(0.24)) : isHovered ? AnyShapeStyle(Palette.surface) : AnyShapeStyle(.clear),
                 in: .rect(cornerRadius: 8)
             )
-            .overlay {
-                if isSelected && isFocused { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 2) }
-            }
+            .focusOutline(isSelected && isFocused, cornerRadius: 8)
             .contentShape(.rect(cornerRadius: 8))
             .onHover(perform: onHover)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))

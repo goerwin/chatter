@@ -27,8 +27,8 @@ struct ChatsView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: sidebar) {
             ChatSidebar(model: model)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
                 .toolbar(removing: .sidebarToggle)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
         } detail: {
             switch settings.config.layout {
             case .studio:

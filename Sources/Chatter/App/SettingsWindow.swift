@@ -90,9 +90,7 @@ private struct SettingsTabButton: View {
         .focused($isFocused)
         // The system's focus ring is always blue; this one uses the accent.
         .focusEffectDisabled()
-        .overlay {
-            if isFocused { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 2) }
-        }
+        .focusOutline(isFocused, cornerRadius: 8)
         .onHover { isHovered = $0 }
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

@@ -24,11 +24,7 @@ struct MessageView: View {
         // The whole message, its action row included, keeps the row shown while you reach it.
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-        .overlay {
-            if isKeyboardFocused && focusedAction == nil {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2).padding(-8)
-            }
-        }
+        .focusOutline(isKeyboardFocused && focusedAction == nil, cornerRadius: 12, inset: -8)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Copy") { MessageCopy.copy(message, asMarkdown: false, to: pasteboard) }
         .accessibilityAction(named: "Copy Markdown") { MessageCopy.copy(message, asMarkdown: true, to: pasteboard) }
@@ -159,9 +155,7 @@ private struct ActionButton: View {
                 .font(.system(size: 12, weight: .medium))
         }
         .buttonStyle(IconButtonStyle(isDone: done))
-        .overlay {
-            if isKeyboardFocused { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 2) }
-        }
+        .focusOutline(isKeyboardFocused, cornerRadius: 8)
         .pointerStyle(.link)
         .help(done ? "Copied" : title)
         .accessibilityLabel(done ? "Copied" : title)

@@ -23,10 +23,14 @@ struct ShortcutsSettingsView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
+                        // The recorder is an AppKit view with no text baseline, which pushed
+                        // the name above it and made each row twice as tall.
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                     } label: {
                         Text(command.name)
-                        Text(command.summary)
                     }
+                    // One line per command, so more fit; the summary shows on hover.
+                    .help(command.summary)
                 }
             } footer: {
                 if let message {

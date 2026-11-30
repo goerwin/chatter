@@ -68,4 +68,16 @@ final class ChatSidebarTests: XCTestCase {
         await settle(window)
         XCTAssertTrue(window.firstResponder === (try composer(in: window)))
     }
+
+    func testTheChatListCantBeDraggedWiderThanItsMaximum() async throws {
+        let window = await makeWindow(model: ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider()))
+        defer { window.close() }
+        window.setContentSize(NSSize(width: 1400, height: 700))
+        await settle(window)
+        let split = try XCTUnwrap(descendants(of: NSSplitView.self, in: window.contentView!).first)
+
+        split.setPosition(900, ofDividerAt: 0)
+        await settle(window)
+        XCTAssertEqual(split.arrangedSubviews.first?.frame.width, 380)
+    }
 }
