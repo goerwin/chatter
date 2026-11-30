@@ -94,4 +94,20 @@ final class ConversationViewTests: XCTestCase {
         // The bottom inset is the space kept clear under the composer.
         XCTAssertGreaterThanOrEqual(scroll.contentView.bounds.maxY, document.frame.height - 4, "The last message must be in view")
     }
+
+    func testAFewLinesInTheComposerSettleInsteadOfRedrawingForever() async throws {
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        let scroll = try XCTUnwrap(composer(in: window).enclosingScrollView)
+        model.draft = "First line of text\nSecond line of text\nThird line of text"
+        await settle(window, seconds: 0.3)
+
+        var samples: [Bool] = []
+        for _ in 1...15 {
+            await settle(window, seconds: 0.02)
+            samples.append(scroll.hasVerticalScroller)
+        }
+        XCTAssertEqual(Set(samples), [false], "The scroll bar must stay off for three lines, not flip on and off")
+    }
 }

@@ -36,10 +36,10 @@ struct ComposerInput: NSViewRepresentable {
         view.autoresizingMask = [.width]
         view.setAccessibilityLabel("Message")
         view.identifier = Self.identifier
-        let scroll = NSScrollView()
+        let scroll = InputScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        // Shown only once the text is taller than the composer (see `sizeThatFits`).
+        // Shown only once the text is taller than the composer (see `InputScrollView`).
         scroll.hasVerticalScroller = false
         scroll.documentView = view
         scroll.useThinScrollers()
@@ -50,7 +50,10 @@ struct ComposerInput: NSViewRepresentable {
         context.coordinator.input = self
         guard let view = scroll.documentView as? InputTextView else { return }
         view.onSubmit = onSubmit
-        if view.string != text { view.string = text }
+        if view.string != text {
+            view.string = text
+            scroll.needsLayout = true
+        }
         if context.coordinator.focusRequest != focusRequest {
             context.coordinator.focusRequest = focusRequest
             view.wantsFocus = true
@@ -70,10 +73,6 @@ struct ComposerInput: NSViewRepresentable {
         let used = measurer.layout.usedRect(for: measurer.container).maxY
         let textHeight = max(used, measurer.layout.extraLineFragmentRect.maxY, lineHeight * CGFloat(minimumLines))
         let height = min(textHeight, lineHeight * CGFloat(maximumLines))
-        let overflows = textHeight > height + 1
-        if nsView.hasVerticalScroller != overflows {
-            DispatchQueue.main.async { nsView.hasVerticalScroller = overflows }
-        }
         return CGSize(width: width, height: ceil(height) + Self.inset.height * 2)
     }
 
@@ -105,8 +104,25 @@ struct ComposerInput: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
             input.text = view.string
+            view.enclosingScrollView?.needsLayout = true
             view.scrollRangeToVisible(view.selectedRange())
         }
+    }
+}
+
+/// Shows its scroll bar only while the text is taller than the composer. It decides from
+/// its real size after layout: SwiftUI also measures at trial widths, where a few lines
+/// wrap into many, and deciding there switched the bar on and off forever.
+private final class InputScrollView: NSScrollView {
+    override func layout() {
+        super.layout()
+        guard let view = documentView as? NSTextView, let container = view.textContainer, let layout = view.layoutManager else { return }
+        layout.ensureLayout(for: container)
+        let textHeight = ceil(max(layout.usedRect(for: container).maxY, layout.extraLineFragmentRect.maxY)) + view.textContainerInset.height * 2
+        let height = max(contentSize.height, textHeight)
+        if view.frame.height != height { view.setFrameSize(NSSize(width: contentSize.width, height: height)) }
+        let overflows = textHeight > contentSize.height + 1
+        if hasVerticalScroller != overflows { hasVerticalScroller = overflows }
     }
 }
 
