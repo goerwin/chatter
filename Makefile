@@ -5,20 +5,7 @@ CONFIGURATION ?= release
 BUILD_DIR ?= .build/app
 DIST_DIR ?= dist
 APP_BUNDLE := $(BUILD_DIR)/Chatter.app
-SPM_SCRATCH_DIR := .build/SwiftPM
-SPM_CACHE_DIR := .build/spm-cache
-SPM_CONFIG_DIR := .build/spm-config
-SPM_SECURITY_DIR := .build/spm-security
-MODULE_CACHE_DIR := .build/module-cache
 CODE_SIGNING_IDENTITY ?=
-SWIFT_ENV = SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/$(MODULE_CACHE_DIR)"
-SWIFTPM_ARGS = --package-path "$(CURDIR)" \
-	--scratch-path "$(CURDIR)/$(SPM_SCRATCH_DIR)" \
-	--cache-path "$(CURDIR)/$(SPM_CACHE_DIR)" \
-	--config-path "$(CURDIR)/$(SPM_CONFIG_DIR)" \
-	--security-path "$(CURDIR)/$(SPM_SECURITY_DIR)" \
-	--manifest-cache local \
-	--disable-sandbox
 
 .PHONY: help test docs assets build dev-app install release release-patch release-minor release-major clean
 
@@ -36,8 +23,7 @@ help:
 		'make release-major Create and push the next major release tag'
 
 test:
-	@mkdir -p "$(SPM_SCRATCH_DIR)" "$(SPM_CACHE_DIR)" "$(SPM_CONFIG_DIR)" "$(SPM_SECURITY_DIR)" "$(MODULE_CACHE_DIR)"
-	$(SWIFT_ENV) swift test $(SWIFTPM_ARGS)
+	Scripts/swiftpm.sh test --scratch-path "$(CURDIR)/.build/SwiftPM"
 
 docs:
 	Scripts/build-app.sh debug

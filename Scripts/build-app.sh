@@ -11,35 +11,14 @@ if [[ "$CHATTER_BUILD_CONFIGURATION" == debug ]]; then
 else
     CHATTER_VERSION="${CHATTER_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$CHATTER_ROOT_DIR/Resources/Info.plist")}"
 fi
-CHATTER_MODULE_CACHE="$CHATTER_ROOT_DIR/.build/module-cache"
-CHATTER_SPM_CACHE="$CHATTER_ROOT_DIR/.build/spm-cache"
-CHATTER_SPM_CONFIG="$CHATTER_ROOT_DIR/.build/spm-config"
-CHATTER_SPM_SECURITY="$CHATTER_ROOT_DIR/.build/spm-security"
 
 if [[ ! "$CHATTER_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
     echo "CHATTER_VERSION must be a stable MAJOR.MINOR.PATCH version." >&2
     exit 2
 fi
 
-mkdir -p "$CHATTER_MODULE_CACHE" "$CHATTER_SPM_CACHE" "$CHATTER_SPM_CONFIG" "$CHATTER_SPM_SECURITY"
-CHATTER_BUILD_BIN_DIR="$(env SWIFTPM_MODULECACHE_OVERRIDE="$CHATTER_MODULE_CACHE" swift build \
-    --package-path "$CHATTER_ROOT_DIR" \
-    --cache-path "$CHATTER_SPM_CACHE" \
-    --config-path "$CHATTER_SPM_CONFIG" \
-    --security-path "$CHATTER_SPM_SECURITY" \
-    --manifest-cache local \
-    --disable-sandbox \
-    --configuration "$CHATTER_BUILD_CONFIGURATION" \
-    --show-bin-path)"
-
-env SWIFTPM_MODULECACHE_OVERRIDE="$CHATTER_MODULE_CACHE" swift build \
-    --package-path "$CHATTER_ROOT_DIR" \
-    --cache-path "$CHATTER_SPM_CACHE" \
-    --config-path "$CHATTER_SPM_CONFIG" \
-    --security-path "$CHATTER_SPM_SECURITY" \
-    --manifest-cache local \
-    --disable-sandbox \
-    --configuration "$CHATTER_BUILD_CONFIGURATION"
+CHATTER_BUILD_BIN_DIR="$("$CHATTER_ROOT_DIR/Scripts/swiftpm.sh" build --configuration "$CHATTER_BUILD_CONFIGURATION" --show-bin-path)"
+"$CHATTER_ROOT_DIR/Scripts/swiftpm.sh" build --configuration "$CHATTER_BUILD_CONFIGURATION"
 
 rm -rf "$CHATTER_APP_BUNDLE"
 mkdir -p "$CHATTER_APP_BUNDLE/Contents/MacOS"
