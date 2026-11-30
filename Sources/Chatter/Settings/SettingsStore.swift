@@ -19,7 +19,7 @@ final class SettingsStore {
     @ObservationIgnored private var watchedURL: URL?
     @ObservationIgnored private var activationObserver: NSObjectProtocol?
 
-    static let defaultFileURL: URL = {
+    nonisolated static let defaultFileURL: URL = {
         if let path = ProcessInfo.processInfo.environment["CHATTER_CONFIG_PATH"], !path.isEmpty {
             return URL(fileURLWithPath: path)
         }

@@ -8,8 +8,10 @@ final class ChatsModel {
     private(set) var chats: [Chat] = []
     /// `nil` shows an empty new chat that is created on its first message.
     var selectedChatID: Chat.ID? {
-        didSet { if selectedChatID != oldValue { save() } }
+        didSet { if selectedChatID != oldValue { save(); onOpenChatChange(selectedChatID) } }
     }
+    /// Remembers the open chat across launches.
+    @ObservationIgnored var onOpenChatChange: (Chat.ID?) -> Void = { _ in }
 
     /// The message box's text for the selected chat. Each chat keeps its own; they live
     /// apart from `chats` so typing doesn't redraw the chat list.
@@ -25,7 +27,9 @@ final class ChatsModel {
     private(set) var storageError: String?
 
     @ObservationIgnored private let storage: any ChatStorage
-    @ObservationIgnored private let makeProvider: @MainActor (ModelSelection) -> any AIProvider
+    /// Makes the provider for a chat's model and its own instructions.
+    @ObservationIgnored private let makeProvider: @MainActor (ModelSelection, String?) -> any AIProvider
+    @ObservationIgnored private let defaultSelection: @MainActor () -> ModelSelection?
     /// The model and effort used last; new chats start with it.
     private(set) var lastSelection: ModelSelection
     /// Remembers `lastSelection` across launches.
@@ -39,12 +43,19 @@ final class ChatsModel {
 
     /// Every chat answers with `provider`.
     convenience init(storage: any ChatStorage, provider: any AIProvider) {
-        self.init(storage: storage, lastSelection: ModelSelection()) { _ in provider }
+        self.init(storage: storage, lastSelection: ModelSelection()) { _, _ in provider }
     }
 
     /// Each chat answers with the provider for its own model and effort.
-    init(storage: any ChatStorage, lastSelection: ModelSelection, makeProvider: @escaping @MainActor (ModelSelection) -> any AIProvider) {
+    /// - Parameter defaultSelection: the model and effort from Settings for chats that other
+    ///   apps start, if any.
+    init(
+        storage: any ChatStorage, lastSelection: ModelSelection, openChatID: Chat.ID? = nil,
+        defaultSelection: @escaping @MainActor () -> ModelSelection? = { nil },
+        makeProvider: @escaping @MainActor (ModelSelection, String?) -> any AIProvider
+    ) {
         self.storage = storage
+        self.defaultSelection = defaultSelection
         self.lastSelection = lastSelection
         self.makeProvider = makeProvider
         do {
@@ -66,6 +77,8 @@ final class ChatsModel {
             canSave = false
             storageError = "Chats couldn't be loaded. New messages won't be saved. \(error.localizedDescription)"
         }
+        // The chat you had open last time, if it still exists.
+        if let openChatID, chats.contains(where: { $0.id == openChatID }) { selectedChatID = openChatID }
     }
 
     var selectedChat: Chat? { chats.first { $0.id == selectedChatID } }
@@ -87,7 +100,7 @@ final class ChatsModel {
 
     /// What a chat shows while its reply starts, like "Asking Claude Code…".
     func preparationMessage(for chat: Chat) -> String {
-        makeProvider(chat.model ?? lastSelection).preparationMessage
+        makeProvider(chat.model ?? lastSelection, chat.instructions).preparationMessage
     }
 
     var canSend: Bool {
@@ -116,6 +129,11 @@ final class ChatsModel {
         selectedChatID = chats[min(chats.count - 1, max(0, current + offset))].id
     }
 
+    /// The selected chat's latest finished reply: what ⌘C copies when no text is selected.
+    var lastReply: ChatMessage? {
+        selectedChat?.messages.last { $0.role == .assistant && $0.status == .complete && !$0.content.isEmpty }
+    }
+
     /// Sends the draft. While a reply is being written, the draft waits in a queue,
     /// unless `interrupting` stops that reply to send it right away.
     func send(interrupting: Bool = false) {
@@ -126,12 +144,47 @@ final class ChatsModel {
         if let selectedChatID, chats.contains(where: { $0.id == selectedChatID }) {
             id = selectedChatID
         } else {
-            var chat = Chat()
-            chat.model = lastSelection
-            chats.insert(chat, at: 0)
-            id = chat.id
+            id = makeChat()
             selectedChatID = id
         }
+        send(text, to: id, interrupting: interrupting)
+    }
+
+    /// A message from another app (`Chatter send`): opens the chat it names, or a new one,
+    /// and sends the message there like you would.
+    func receive(_ request: ChatRequest) {
+        let id: Chat.ID
+        if let name = request.chat, let existing = chats.first(where: { $0.name == name }) {
+            id = existing.id
+            if request.replace {
+                if generatingChatID == id { stopGeneration() }
+                queueOrder.removeAll { queued in existing.messages.contains { $0.id == queued } }
+                update(id) { chat in
+                    chat.messages = []
+                    chat.instructions = request.instructions
+                    chat.model = request.model ?? defaultSelection() ?? lastSelection
+                }
+            } else if let model = request.model {
+                update(id) { $0.model = model }
+            }
+        } else {
+            id = makeChat(name: request.chat, instructions: request.instructions)
+            update(id) { $0.model = request.model ?? defaultSelection() ?? lastSelection }
+        }
+        selectedChatID = id
+        send(request.message, to: id, interrupting: false)
+    }
+
+    private func makeChat(name: String? = nil, instructions: String? = nil) -> Chat.ID {
+        var chat = Chat()
+        chat.model = lastSelection
+        chat.name = name
+        chat.instructions = instructions
+        chats.insert(chat, at: 0)
+        return chat.id
+    }
+
+    private func send(_ text: String, to id: Chat.ID, interrupting: Bool) {
         let message = ChatMessage(role: .user, content: text, status: .queued)
         queueOrder.append(message.id)
         update(id) { $0.messages.append(message) }
@@ -224,7 +277,7 @@ final class ChatsModel {
         guard let chat = chats.first(where: { $0.id == id }) else { return }
         let context = ChatMessage.context(chat.messages)
         // The chat's own model, even if another chat is selected by the time it answers.
-        let provider = makeProvider(chat.model ?? lastSelection)
+        let provider = makeProvider(chat.model ?? lastSelection, chat.instructions)
         let reply = ChatMessage(role: .assistant, content: "", status: .generating)
         update(id) { $0.messages.append(reply) }
         generatingChatID = id

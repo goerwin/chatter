@@ -45,8 +45,8 @@ final class ModelSetupTests: XCTestCase {
         let models = [opus, apple]
         var made: [(String, Effort?)] = []
         let provider = ScriptedProvider()
-        let chats = ChatsModel(storage: InMemoryChatStorage(), lastSelection: ModelSelection(key: opus.key)) { selection in
-            ModelRouter.provider(for: selection, models: models) { entry, effort in
+        let chats = ChatsModel(storage: InMemoryChatStorage(), lastSelection: ModelSelection(key: opus.key)) { selection, _ in
+            ModelRouter.provider(for: selection, models: models) { entry, effort, _ in
                 made.append((entry.key, effort))
                 return provider
             }
@@ -81,7 +81,7 @@ final class ModelSetupTests: XCTestCase {
 
     func testWithNoModelsAReplyExplainsWhereToAddOne() async {
         do {
-            try await ModelRouter.provider(for: ModelSelection(), models: []) { _, _ in ScriptedProvider() }
+            try await ModelRouter.provider(for: ModelSelection(), models: []) { _, _, _ in ScriptedProvider() }
                 .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
             XCTFail("No models must explain where to add one")
         } catch {

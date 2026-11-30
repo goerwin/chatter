@@ -4,13 +4,14 @@ import Foundation
 /// changes in Settings apply to the next message.
 @MainActor
 enum ModelRouter {
-    typealias MakeProvider = @MainActor (ModelEntry, Effort?) -> any AIProvider
+    /// Makes a provider for a model, its effort and the chat's own instructions.
+    typealias MakeProvider = @MainActor (ModelEntry, Effort?, String?) -> any AIProvider
 
     static func provider(
-        for selection: ModelSelection, models: [ModelEntry], make: MakeProvider
+        for selection: ModelSelection, models: [ModelEntry], chatInstructions: String? = nil, make: MakeProvider
     ) -> any AIProvider {
         guard let entry = selection.entry(in: models) else { return NoModelProvider() }
-        return make(entry, selection.effort(for: entry))
+        return make(entry, selection.effort(for: entry), chatInstructions)
     }
 
     /// The real providers.
@@ -20,8 +21,8 @@ enum ModelRouter {
         localServerURL: @escaping @MainActor () -> URL,
         instructions: @escaping @MainActor () -> String?
     ) -> MakeProvider {
-        { entry, effort in
-            let instructions = ChatInstructions.compose(custom: instructions())
+        { entry, effort, chatInstructions in
+            let instructions = ChatInstructions.compose(custom: instructions(), chat: chatInstructions)
             return switch entry.source {
             case .claudeCode: ClaudeCodeProvider(model: entry.id, effort: effort, instructions: instructions)
             case .anthropicAPI: AnthropicAPIProvider(model: entry.id, effort: effort, instructions: instructions, secrets: secrets)

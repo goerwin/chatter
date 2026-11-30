@@ -59,6 +59,26 @@ extension Config {
             }
         },
         Setting(
+            key: "defaultModel", defaultValue: "the one you used last", values: #"a model from `models`, as `"source:id"`, like `"claudeCode:haiku"`"#,
+            summary: "The model for chats that other apps start (`Chatter send`) without `--model`. Set it in Settings › General."
+        ) { value, config throws(ConfigError) in
+            let key = try Config.string(value, "defaultModel")
+            guard let source = key.split(separator: ":", maxSplits: 1).first.flatMap({ ModelSource(rawValue: String($0)) }),
+                  key.count > source.rawValue.count + 1 else {
+                throw ConfigError(message: "\"defaultModel\" must be a source and a model ID, like \"claudeCode:haiku\".")
+            }
+            config.defaultModel = key
+        },
+        Setting(
+            key: "defaultEffort", defaultValue: "the model's own", values: "`\"low\"`, `\"medium\"`, `\"high\"`, `\"xhigh\"`, `\"max\"`",
+            summary: "The effort for those chats, for Claude models. Set it in Settings › General."
+        ) { value, config throws(ConfigError) in
+            guard let effort = Effort(rawValue: try Config.string(value, "defaultEffort")) else {
+                throw ConfigError(message: "\"defaultEffort\" must be one of \(Effort.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
+            }
+            config.defaultEffort = effort
+        },
+        Setting(
             key: "localServerURL", defaultValue: "`\"http://localhost:11434\"` (Ollama)", values: "a web address",
             summary: "Where your local server listens. LM Studio uses `http://localhost:1234`."
         ) { value, config throws(ConfigError) in

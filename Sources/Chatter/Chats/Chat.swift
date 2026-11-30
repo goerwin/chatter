@@ -11,6 +11,9 @@ struct Chat: Codable, Equatable, Identifiable, Sendable {
     var name: String?
     /// The chat's model and effort. Nil: the one you used last.
     var model: ModelSelection?
+    /// Sent to the model with every message of this chat, after the general instructions.
+    /// Set when another app starts the chat (`Chatter send --instructions`).
+    var instructions: String?
 
     init(createdAt: Date = .now) {
         id = UUID()

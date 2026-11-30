@@ -37,6 +37,31 @@ struct GeneralSettingsView: View {
             }
 
             Section {
+                Picker("Default model", selection: Binding(
+                    get: { settings.config.defaultModel },
+                    set: { key in save { $0["defaultModel"] = key } }
+                )) {
+                    Text("Last used").tag(String?.none)
+                    ForEach(settings.config.models, id: \.key) { Text($0.name).tag(String?.some($0.key)) }
+                }
+                .pickerStyle(.menu)
+                Picker("Default effort", selection: Binding(
+                    get: { settings.config.defaultEffort },
+                    set: { effort in save { $0["defaultEffort"] = effort?.rawValue } }
+                )) {
+                    Text("Model's default").tag(Effort?.none)
+                    ForEach(Effort.allCases, id: \.self) { Text($0.title).tag(Effort?.some($0)) }
+                }
+                .pickerStyle(.menu)
+                .disabled(defaultModelEntry.map { !$0.source.supportsEffort } ?? false)
+            } header: {
+                Text("Chats from Other Apps")
+            } footer: {
+                Text("Used when another app, like an Alfred workflow, starts a chat with Chatter send and doesn't choose a model.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 TextEditor(text: $instructions)
                     .font(.body)
                     .frame(minHeight: 90)
@@ -63,6 +88,10 @@ struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { instructions = settings.config.instructions ?? "" }
+    }
+
+    private var defaultModelEntry: ModelEntry? {
+        settings.config.models.first { $0.key == settings.config.defaultModel }
     }
 
     private func save(_ edit: (inout [String: Any]) -> Void) {

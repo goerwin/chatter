@@ -17,10 +17,20 @@ struct Config: Equatable, Sendable {
     var shortcuts: [String: Shortcut?] = [:]
     /// The models in the picker, in order. Empty until you add some in Settings.
     var models: [ModelEntry] = []
+    /// The model chats from other apps (`Chatter send`) use, as a `ModelEntry.key` like
+    /// "claudeCode:haiku". Nil: the one you used last.
+    var defaultModel: String?
+    /// The effort those chats use. Nil: the model's own default.
+    var defaultEffort: Effort?
     /// Your instructions for every chat, sent to every model after Chatter's own.
     var instructions: String?
     /// Where Ollama, LM Studio or another OpenAI-compatible server listens.
     var localServerURL = URL(string: "http://localhost:11434")!
+
+    /// The model and effort for chats from other apps, if you chose them.
+    var defaultSelection: ModelSelection? {
+        defaultModel == nil && defaultEffort == nil ? nil : ModelSelection(key: defaultModel, effort: defaultEffort)
+    }
 
     /// The shortcut a command uses. A key the config gives to one command is taken from
     /// any command that has it by default.

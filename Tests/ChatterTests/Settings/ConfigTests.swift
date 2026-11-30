@@ -32,6 +32,12 @@ final class ConfigTests: XCTestCase {
         XCTAssertNil(config.shortcut(for: .previousChat))
     }
 
+    func testDefaultModelAndEffortForChatsFromOtherApps() throws {
+        XCTAssertNil(try Config.parse(Data("{}".utf8)).defaultSelection, "Unset: the one you used last")
+        let config = try Config.parse(Data(#"{ "defaultModel": "claudeCode:haiku", "defaultEffort": "low" }"#.utf8))
+        XCTAssertEqual(config.defaultSelection, ModelSelection(key: "claudeCode:haiku", effort: .low))
+    }
+
     func testMistakesExplainHowToFixThem() {
         let cases: [(String, String)] = [
             (#"{ "layout": "wide" }"#, #""layout" must be one of "studio", "inset"."#),
@@ -40,6 +46,8 @@ final class ConfigTests: XCTestCase {
             (#"{ "shortcuts": { "Chat: Jump": "alt+j" } }"#, #"There's no command named "Chat: Jump""#),
             (#"{ "shortcuts": { "Chat: Next Chat": "hyper+l" } }"#, #""hyper+l" isn't a shortcut"#),
             (#"{ "shortcuts": { "Chat: Next Chat": "alt+j", "Chat: Previous Chat": "alt+j" } }"#, #""alt+j" is set for both"#),
+            (#"{ "defaultModel": "haiku" }"#, #""defaultModel" must be a source and a model ID, like "claudeCode:haiku"."#),
+            (#"{ "defaultEffort": "huge" }"#, #""defaultEffort" must be one of "low""#),
             ("{ layout: }", "It isn't valid JSON"),
         ]
         for (json, expected) in cases {

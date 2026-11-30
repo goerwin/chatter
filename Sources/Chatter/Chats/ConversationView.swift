@@ -65,6 +65,12 @@ private struct MessageList: View {
             // Lazy: only messages near the screen are laid out, so resizing the window or
             // the sidebar stays smooth in long chats.
             LazyVStack(alignment: .leading, spacing: 10) {
+                if let instructions = chat.instructions {
+                    InstructionsStrip(text: instructions)
+                        .padding(.bottom, 6)
+                        // Collapsed again when the chat starts over (`Chatter send --replace`).
+                        .id(chat.messages.first?.id)
+                }
                 ForEach(messages) { message in
                     let isFocused = keyboardMessageID == message.id
                     MessageView(
