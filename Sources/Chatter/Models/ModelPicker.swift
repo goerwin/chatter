@@ -30,7 +30,15 @@ struct ModelPicker: NSViewRepresentable {
             coordinator.builtFor = state
             let menu = button.menu!
             menu.removeAllItems()
-            menu.addItem(NSMenuItem(title: selected?.name ?? "Add a Model…", action: nil, keyEquivalent: ""))
+            let title = NSMenuItem(title: selected?.fullName ?? "Add a Model…", action: nil, keyEquivalent: "")
+            if let selected, selected.fullName != selected.name {
+                // The source is dimmer, so the model name stands out.
+                let font = button.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+                let label = NSMutableAttributedString(string: "\(selected.source.title) · ", attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
+                label.append(NSAttributedString(string: selected.name, attributes: [.font: font, .foregroundColor: NSColor.labelColor]))
+                title.attributedTitle = label
+            }
+            menu.addItem(title)
             var sources: [ModelSource] = []
             for entry in models where !sources.contains(entry.source) { sources.append(entry.source) }
             for source in sources {

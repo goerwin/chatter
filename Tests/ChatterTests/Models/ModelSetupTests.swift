@@ -167,6 +167,26 @@ final class ModelSetupTests: XCTestCase {
         XCTAssertNil(window.contentView?.firstDescendant { $0.identifier == EffortPicker.identifier })
     }
 
+    func testThePickerNamesTheSourceOfTheChosenModel() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID())/config.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"""
+        { "accounts": [{ "id": "gocode", "name": "GoCode", "type": "anthropic" }],
+          "models": [{ "source": "gocode", "id": "claude-opus-5-5", "name": "Claude Opus 5.5" }, { "source": "appleIntelligence", "id": "default", "name": "Apple Intelligence" }] }
+        """#.utf8).write(to: file)
+        let settings = SettingsStore(fileURL: file, machine: MachineSettings(defaults: UserDefaults(suiteName: "chatter-tests-\(UUID())")!))
+        let chats = ChatsModel(storage: InMemoryChatStorage(), lastSelection: ModelSelection(key: "gocode:claude-opus-5-5")) { _, _ in ScriptedProvider() }
+        let window = await makeWindow(model: chats, settings: settings)
+        defer { window.close() }
+        let picker = try XCTUnwrap(window.contentView?.firstDescendant { $0.identifier == ModelPicker.identifier } as? NSPopUpButton)
+        XCTAssertEqual(picker.menu?.items.first?.title, "GoCode · Claude Opus 5.5")
+
+        chats.selection = ModelSelection(key: "appleIntelligence:default")
+        await settle(window)
+        XCTAssertEqual(picker.menu?.items.first?.title, "Apple Intelligence", "Not named twice")
+    }
+
     func testEveryModelGetsChattersInstructionsThenYours() async throws {
         let instructions = ChatInstructions.compose(custom: "  Keep answers short.  ")
         XCTAssertTrue(instructions.hasPrefix(ChatInstructions.builtIn))

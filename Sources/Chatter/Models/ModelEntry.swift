@@ -72,6 +72,10 @@ struct ModelEntry: Equatable, Hashable, Sendable {
 
     /// Identifies the entry across launches.
     var key: String { "\(source.id):\(id)" }
+
+    /// The name with its source, like "GoCode · Claude Opus 5.5", since two sources can have
+    /// a model with the same name. Once when they're the same, like "Apple Intelligence".
+    var fullName: String { name == source.title ? name : "\(source.title) · \(name)" }
 }
 
 /// The model and effort a chat uses. Each chat keeps its own.

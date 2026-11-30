@@ -43,7 +43,7 @@ struct GeneralSettingsView: View {
                 )) {
                     Text("Last used").tag(String?.none)
                     ForEach(settings.config.models, id: \.key) { entry in
-                        Text(settings.machine.isOn(entry.source) ? entry.name : "\(entry.name) (Off on this Mac)").tag(String?.some(entry.key))
+                        Text(settings.machine.isOn(entry.source) ? entry.fullName : "\(entry.fullName) (Off on this Mac)").tag(String?.some(entry.key))
                     }
                 }
                 .pickerStyle(.menu)
