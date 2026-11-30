@@ -48,7 +48,7 @@ Change these in Settings > Shortcuts, or with the `shortcuts` setting by the com
 | Chat: Previous Chat | `alt+h` | Selects the chat above in the sidebar. |
 | Chat: Next Chat | `alt+l` | Selects the chat below in the sidebar. |
 | Chat: Send Now | `cmd+enter` | Stops the reply being written and sends your message right away. |
-| View: Move Focus | `alt+tab` | Moves the keyboard between the message box, the model picker, the messages and the chat list. On a message, Up and Down move, C copies it and Shift+C copies its Markdown. |
+| View: Move Focus | `alt+tab` | Moves the keyboard to the next area, like Tab: the message box, the model picker, the messages and the chat list. On a message, Up and Down move, C copies it and Shift+C copies its Markdown. |
 <!-- shortcuts:end -->
 
 ## Build and run

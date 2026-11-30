@@ -30,7 +30,7 @@ enum Command: CaseIterable, Sendable {
         case .previousChat: "Selects the chat above in the sidebar."
         case .nextChat: "Selects the chat below in the sidebar."
         case .sendNow: "Stops the reply being written and sends your message right away."
-        case .moveFocus: "Moves the keyboard between the message box, the model picker, the messages and the chat list. On a message, Up and Down move, C copies it and Shift+C copies its Markdown."
+        case .moveFocus: "Moves the keyboard to the next area, like Tab: the message box, the model picker, the messages and the chat list. On a message, Up and Down move, C copies it and Shift+C copies its Markdown."
         }
     }
 

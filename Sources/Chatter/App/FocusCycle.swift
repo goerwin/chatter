@@ -1,21 +1,43 @@
 import AppKit
 
 /// Moves keyboard focus between the window's areas: the composer, the model picker, the
-/// messages and the chat list. Tab alone stays inside the composer's text.
+/// messages and the chat list. Tab and Shift+Tab move forward and back, like in any form.
 @MainActor
 enum FocusCycle {
-    static func next(in window: NSWindow?) {
-        guard let window, let root = window.contentView else { return }
-        let targets: [NSView] = [
+    /// Handles Tab and Shift+Tab while one of the areas has focus. Other windows, like
+    /// Settings, keep the usual Tab behavior.
+    static func installTabKeys() -> Any {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            guard event.keyCode == 48, modifiers.isSubset(of: .shift), let window = event.window,
+                  let focused = window.firstResponder as? NSView,
+                  targets(in: window).contains(where: { focused === $0 || focused.isDescendant(of: $0) }) else { return event }
+            move(by: modifiers.contains(.shift) ? -1 : 1, in: window)
+            return nil
+        }!
+    }
+
+    static func next(in window: NSWindow?) { move(by: 1, in: window) }
+
+    private static func move(by offset: Int, in window: NSWindow?) {
+        guard let window else { return }
+        let targets = targets(in: window)
+        guard !targets.isEmpty else { return }
+        let focused = window.firstResponder as? NSView
+        let current = targets.firstIndex { target in focused.map { $0 === target || $0.isDescendant(of: target) } == true }
+        let index = current.map { ($0 + offset + targets.count) % targets.count } ?? 0
+        window.makeFirstResponder(targets[index])
+    }
+
+    /// The areas, in order.
+    private static func targets(in window: NSWindow) -> [NSView] {
+        guard let root = window.contentView else { return [] }
+        return [
             root.firstDescendant { $0.identifier == ComposerInput.identifier },
             root.firstDescendant { $0 is ModelPopUpButton },
             root.firstDescendant { $0.identifier == MessageKeyboard.identifier },
             root.firstDescendant { $0 is NSTableView },
         ].compactMap { $0 }
-        guard !targets.isEmpty else { return }
-        let focused = window.firstResponder as? NSView
-        let current = targets.firstIndex { target in focused.map { $0 === target || $0.isDescendant(of: target) } == true }
-        window.makeFirstResponder(targets[current.map { ($0 + 1) % targets.count } ?? 0])
     }
 }
 

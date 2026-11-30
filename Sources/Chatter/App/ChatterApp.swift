@@ -23,6 +23,7 @@ struct ChatterApp: App {
 
     init() {
         _ = MenuShortcutPriority.install()
+        _ = FocusCycle.installTabKeys()
         let modelSettings = ModelSettings()
         _modelSettings = State(initialValue: modelSettings)
         _chats = State(initialValue: ChatsModel(
