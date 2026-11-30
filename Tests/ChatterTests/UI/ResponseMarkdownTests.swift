@@ -136,7 +136,7 @@ final class ResponseMarkdownTests: XCTestCase {
     }
 
     func testExistingFilePathsOpenWhenClicked() {
-        let existing: Set<String> = ["/Users/me/notes.pdf", NSString("~/Desktop/demo.mov").expandingTildeInPath]
+        let existing: Set<String> = ["/Users/me/notes.pdf", NSString("~/Desktop/demo.mov").expandingTildeInPath, "/Users/me/Downloads/RD Day 9.16.mov"]
         let exists: (String) -> Bool = { existing.contains($0) }
         let source = "Open /Users/me/notes.pdf, then `~/Desktop/demo.mov`. Not /Users/me/missing.txt or `ls /Users/me/notes.pdf`."
         let rendered = NSMutableAttributedString(attributedString: ResponseMarkdown.render(source, style: .body))
@@ -155,5 +155,10 @@ final class ResponseMarkdownTests: XCTestCase {
 
         let mine = ResponseMarkdown.linkedPlainText("See /Users/me/notes.pdf.", fileExists: exists)
         XCTAssertEqual(mine.runs.compactMap(\.link).map(\.path), ["/Users/me/notes.pdf"])
+
+        // Spaces: the longest piece of the line that exists.
+        let spaced = ResponseMarkdown.linkedPlainText("Watch /Users/me/Downloads/RD Day 9.16.mov, it's the demo.", fileExists: exists)
+        let linked = spaced.runs.filter { $0.link != nil }.map { String(spaced[$0.range].characters) }
+        XCTAssertEqual(linked, ["/Users/me/Downloads/RD Day 9.16.mov"])
     }
 }
