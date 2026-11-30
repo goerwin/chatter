@@ -7,11 +7,13 @@ final class AnthropicAPIProvider: AIProvider {
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
     private let model: String
+    private let effort: Effort?
     private let secrets: any SecretStore
     private let session: URLSession
 
-    init(model: String, secrets: any SecretStore, session: URLSession = .shared) {
+    init(model: String, effort: Effort? = nil, secrets: any SecretStore, session: URLSession = .shared) {
         self.model = model
+        self.effort = effort
         self.secrets = secrets
         self.session = session
     }
@@ -57,9 +59,9 @@ final class AnthropicAPIProvider: AIProvider {
             "model": model,
             "max_tokens": 64000,
             "stream": true,
-            "output_config": ["effort": "medium"],
             "messages": ChatMessage.context(messages).map { ["role": $0.role.rawValue, "content": $0.content] },
         ]
+        if let effort { body["output_config"] = ["effort": effort.rawValue] }
         // When a safety check declines, the API answers with a fallback model instead.
         // Haiku has no server-side fallback.
         if !model.contains("haiku") {

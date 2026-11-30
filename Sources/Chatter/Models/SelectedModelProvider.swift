@@ -1,32 +1,44 @@
-/// Routes each request to the model currently chosen in `ModelSettings`.
+import Foundation
+
+/// Answers with the model and effort chosen in the composer. Providers are made per
+/// request, so changes in Settings apply to the next message.
 @MainActor
 final class SelectedModelProvider: AIProvider {
-    private let settings: ModelSettings
-    private let providers: [AIModel: any AIProvider]
+    typealias MakeProvider = @MainActor (ModelEntry, Effort?) -> any AIProvider
 
-    var preparationMessage: String { provider.preparationMessage }
+    private let choice: ModelChoice
+    private let models: @MainActor () -> [ModelEntry]
+    private let makeProvider: MakeProvider
 
-    private var provider: any AIProvider { providers[settings.selectedModel]! }
-
-    init(settings: ModelSettings, providers: [AIModel: any AIProvider]) {
-        self.settings = settings
-        self.providers = providers
+    init(choice: ModelChoice, models: @escaping @MainActor () -> [ModelEntry], makeProvider: @escaping MakeProvider) {
+        self.choice = choice
+        self.models = models
+        self.makeProvider = makeProvider
     }
 
-    convenience init(settings: ModelSettings, secrets: any SecretStore) {
-        self.init(settings: settings, providers: [
-            .gemma4E4B: LlamaCPPProvider(),
-            .appleIntelligence: FoundationModelsProvider(),
-            .claudeCodeOpus: ClaudeCodeProvider(model: "opus"),
-            .claudeCodeSonnet: ClaudeCodeProvider(model: "sonnet"),
-            .claudeCodeHaiku: ClaudeCodeProvider(model: "haiku"),
-            .claudeOpus: AnthropicAPIProvider(model: "claude-opus-5-5", secrets: secrets),
-            .claudeSonnet: AnthropicAPIProvider(model: "claude-sonnet-5-5", secrets: secrets),
-            .claudeHaiku: AnthropicAPIProvider(model: "claude-haiku-5-5", secrets: secrets),
-        ])
+    var preparationMessage: String { current?.preparationMessage ?? "Thinking…" }
+
+    private var current: (any AIProvider)? {
+        guard let entry = choice.selected(in: models()) else { return nil }
+        return makeProvider(entry, choice.effort(for: entry))
     }
 
     func generate(messages: [ChatMessage], onUpdate: @MainActor (String) -> Void) async throws {
+        guard let provider = current else {
+            throw ChatGenerationError.failed("Add a model in Settings › Models to start chatting.")
+        }
         try await provider.generate(messages: messages, onUpdate: onUpdate)
+    }
+
+    /// The real providers.
+    static func providers(secrets: any SecretStore, localServerURL: @escaping @MainActor () -> URL) -> MakeProvider {
+        { entry, effort in
+            switch entry.source {
+            case .claudeCode: ClaudeCodeProvider(model: entry.id, effort: effort)
+            case .anthropicAPI: AnthropicAPIProvider(model: entry.id, effort: effort, secrets: secrets)
+            case .appleIntelligence: FoundationModelsProvider()
+            case .localServer: LocalServerProvider(baseURL: localServerURL(), model: entry.id)
+            }
+        }
     }
 }

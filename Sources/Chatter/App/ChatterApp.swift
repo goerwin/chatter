@@ -16,20 +16,25 @@ enum Main {
 }
 
 struct ChatterApp: App {
-    @State private var modelSettings: ModelSettings
+    @State private var choice: ModelChoice
     @State private var chats: ChatsModel
-    @State private var settings = SettingsStore()
+    @State private var settings: SettingsStore
     private let secrets: any SecretStore = KeychainSecretStore()
     @StateObject private var updateChecker = UpdateChecker()
 
     init() {
         _ = MenuShortcutPriority.install()
         _ = FocusCycle.installTabKeys()
-        let modelSettings = ModelSettings()
-        _modelSettings = State(initialValue: modelSettings)
-        let chats = ChatsModel(
-            storage: FileChatStorage.default, provider: SelectedModelProvider(settings: modelSettings, secrets: secrets)
+        let choice = ModelChoice()
+        let settings = SettingsStore()
+        _choice = State(initialValue: choice)
+        _settings = State(initialValue: settings)
+        let provider = SelectedModelProvider(
+            choice: choice,
+            models: { settings.config.models },
+            makeProvider: SelectedModelProvider.providers(secrets: secrets, localServerURL: { settings.config.localServerURL })
         )
+        let chats = ChatsModel(storage: FileChatStorage.default, provider: provider)
         _chats = State(initialValue: chats)
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { chats.persist() }
@@ -38,7 +43,7 @@ struct ChatterApp: App {
 
     var body: some Scene {
         Window("Chatter", id: Self.windowID) {
-            ChatsView(model: chats, modelSettings: modelSettings, settings: settings)
+            ChatsView(model: chats, choice: choice, settings: settings)
         }
         .defaultSize(width: 1000, height: 700)
 

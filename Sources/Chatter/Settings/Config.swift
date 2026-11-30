@@ -15,6 +15,10 @@ struct Config: Equatable, Sendable {
     var accentColor: ThemeColor?
     /// Command title ("Chat: Next Chat") to its shortcut; nil removes the shortcut.
     var shortcuts: [String: Shortcut?] = [:]
+    /// The models in the picker, in order. Empty until you add some in Settings.
+    var models: [ModelEntry] = []
+    /// Where Ollama, LM Studio or another OpenAI-compatible server listens.
+    var localServerURL = URL(string: "http://localhost:11434")!
 
     /// The shortcut a command uses. A key the config gives to one command is taken from
     /// any command that has it by default.

@@ -1,6 +1,8 @@
 import AppKit
 import Observation
 
+enum SettingsTab: Hashable { case general, models, shortcuts }
+
 /// The config file's settings, read again whenever the file changes. A bad file keeps
 /// the last good settings and shows what's wrong.
 @MainActor
@@ -8,6 +10,8 @@ import Observation
 final class SettingsStore {
     private(set) var config = Config()
     private(set) var error: String?
+    /// The Settings window's open tab.
+    var selectedTab = SettingsTab.general
 
     @ObservationIgnored let fileURL: URL
     @ObservationIgnored private var stamp: [FileAttributeKey: AnyHashable]?

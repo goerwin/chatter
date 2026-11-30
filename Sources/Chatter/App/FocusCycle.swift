@@ -1,7 +1,7 @@
 import AppKit
 
-/// Moves keyboard focus between the window's areas: the composer, the model picker, the
-/// messages and the chat list. Tab and Shift+Tab move forward and back, like in any form.
+/// Moves keyboard focus between the window's areas: the composer, the model and effort
+/// pickers, the messages and the chat list. Tab and Shift+Tab move forward and back, like in any form.
 @MainActor
 enum FocusCycle {
     /// Handles Tab and Shift+Tab while one of the areas has focus. Other windows, like
@@ -32,7 +32,8 @@ enum FocusCycle {
         guard let root = window.contentView else { return [] }
         return [
             root.firstDescendant { $0.identifier == ComposerInput.identifier },
-            root.firstDescendant { $0 is ModelPopUpButton },
+            root.firstDescendant { $0.identifier == ModelPicker.identifier },
+            root.firstDescendant { $0.identifier == EffortPicker.identifier },
             root.firstDescendant { $0.identifier == MessageKeyboard.identifier },
             root.firstDescendant { $0 is NSTableView },
         ].compactMap { $0 }

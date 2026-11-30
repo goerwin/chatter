@@ -2,8 +2,16 @@ import SwiftUI
 
 struct ChatsView: View {
     let model: ChatsModel
-    let modelSettings: ModelSettings
+    let choice: ModelChoice
     let settings: SettingsStore
+    @Environment(\.openSettings) private var openSettings
+
+    private func conversation() -> ConversationView {
+        ConversationView(model: model, models: settings.config.models, choice: choice) {
+            settings.selectedTab = .models
+            openSettings()
+        }
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -12,9 +20,9 @@ struct ChatsView: View {
         } detail: {
             switch settings.config.layout {
             case .studio:
-                ConversationView(model: model, settings: modelSettings)
+                conversation()
             case .inset:
-                ConversationView(model: model, settings: modelSettings)
+                conversation()
                     // Messages fade out at the card's top edge instead of being cut off.
                     .overlay(alignment: .top) {
                         LinearGradient(colors: [Palette.conversation, Palette.conversation.opacity(0)], startPoint: .top, endPoint: .bottom)

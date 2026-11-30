@@ -7,7 +7,9 @@ private let composerFade: CGFloat = 28
 
 struct ConversationView: View {
     let model: ChatsModel
-    let settings: ModelSettings
+    let models: [ModelEntry]
+    let choice: ModelChoice
+    let onManageModels: () -> Void
 
     var body: some View {
         Group {
@@ -23,7 +25,7 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(model: model, settings: settings)
+            Composer(model: model, models: models, choice: choice, onManageModels: onManageModels)
                 .background(alignment: .top) {
                     // Messages fade into the background above the composer and never show around it.
                     VStack(spacing: 0) {
@@ -106,7 +108,9 @@ private struct MessageList: View {
 
 private struct Composer: View {
     @Bindable var model: ChatsModel
-    let settings: ModelSettings
+    let models: [ModelEntry]
+    let choice: ModelChoice
+    let onManageModels: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -125,8 +129,11 @@ private struct Composer: View {
                             .accessibilityHidden(true)
                     }
                 }
-            HStack(spacing: 8) {
-                ModelPicker(settings: settings)
+            HStack(spacing: 4) {
+                ModelPicker(models: models, choice: choice, onManage: onManageModels)
+                if let entry = choice.selected(in: models), entry.source.supportsEffort {
+                    EffortPicker(entry: entry, choice: choice)
+                }
                 Spacer(minLength: 0)
                 sendButton
             }
@@ -150,7 +157,7 @@ private struct Composer: View {
         } else {
             Button(model.isGenerating ? "Queue" : "Send") { model.send() }
                 .buttonStyle(PillButtonStyle(keyHint: "↩"))
-                .disabled(!model.canSend)
+                .disabled(!model.canSend || models.isEmpty)
                 .help(model.isGenerating
                       ? "Queue until the reply finishes. Chat > Send Now sends it right away."
                       : "Send. Shift+Return adds a new line.")

@@ -21,6 +21,47 @@ extension Config {
         .color("accentColor", \.accentColor, default: "the system accent",
                "The color of your messages, the send button and other highlights."),
         Setting(
+            key: "models", defaultValue: "none",
+            values: #"`[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]`"#,
+            summary: "The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `anthropicAPI`, `appleIntelligence` or `localServer`; `name` and `effort` (`low` to `max`, Claude only) are optional."
+        ) { value, config throws(ConfigError) in
+            guard let list = value as? [Any] else {
+                throw ConfigError(message: "\"models\" must be a list, like [{ \"source\": \"claudeCode\", \"id\": \"opus\" }].")
+            }
+            var keys: Set<String> = []
+            config.models = try list.enumerated().map { index, item throws(ConfigError) in
+                let label = "models[\(index)]"
+                guard let item = item as? [String: Any] else { throw ConfigError(message: "\"\(label)\" must be an object.") }
+                let sources = ModelSource.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")
+                guard let source = (item["source"] as? String).flatMap(ModelSource.init(rawValue:)) else {
+                    throw ConfigError(message: "\"\(label).source\" must be one of \(sources).")
+                }
+                guard let id = item["id"] as? String, !id.trimmingCharacters(in: .whitespaces).isEmpty else {
+                    throw ConfigError(message: "\"\(label).id\" must be the model's name at its source, like \"opus\".")
+                }
+                var effort: Effort?
+                if let raw = item["effort"] {
+                    guard let parsed = (raw as? String).flatMap(Effort.init(rawValue:)) else {
+                        throw ConfigError(message: "\"\(label).effort\" must be one of \(Effort.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
+                    }
+                    guard source.supportsEffort else { throw ConfigError(message: "\"\(label).effort\" only applies to Claude models.") }
+                    effort = parsed
+                }
+                let entry = ModelEntry(source: source, id: id, name: (item["name"] as? String) ?? id, effort: effort)
+                guard keys.insert(entry.key).inserted else { throw ConfigError(message: "\"\(id)\" from \(source.rawValue) is listed twice in \"models\".") }
+                return entry
+            }
+        },
+        Setting(
+            key: "localServerURL", defaultValue: "`\"http://localhost:11434\"` (Ollama)", values: "a web address",
+            summary: "Where your local server listens. LM Studio uses `http://localhost:1234`."
+        ) { value, config throws(ConfigError) in
+            guard let url = URL(string: try Config.string(value, "localServerURL")), url.scheme?.hasPrefix("http") == true, url.host != nil else {
+                throw ConfigError(message: "\"localServerURL\" must be a web address, like \"http://localhost:11434\".")
+            }
+            config.localServerURL = url
+        },
+        Setting(
             key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }`"#,
             summary: #"Changes a command's shortcut, and `""` removes it. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts)."#
         ) { value, config throws(ConfigError) in

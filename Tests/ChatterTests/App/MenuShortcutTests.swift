@@ -56,7 +56,7 @@ final class MenuShortcutTests: XCTestCase {
         input.insertText("Draft", replacementRange: input.selectedRange())
 
         await pressKey("\t", code: 48, in: window)
-        XCTAssertTrue(window.firstResponder is ModelPopUpButton)
+        XCTAssertEqual((window.firstResponder as? NSView)?.identifier, ModelPicker.identifier)
         XCTAssertEqual(input.string, "Draft", "Tab doesn't type into the message")
         await pressKey("\t", code: 48, in: window)
         XCTAssertEqual((window.firstResponder as? NSView)?.identifier, MessageKeyboard.identifier)

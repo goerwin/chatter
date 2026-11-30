@@ -65,7 +65,7 @@ func makeWindow(
     )
     window.isReleasedWhenClosed = false
     window.contentView = NSHostingView(rootView: ChatsView(
-        model: model, modelSettings: ModelSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!), settings: settings
+        model: model, choice: ModelChoice(defaults: UserDefaults(suiteName: UUID().uuidString)!), settings: settings
     ).environment(\.pasteboard, pasteboard))
     window.makeKeyAndOrderFront(nil)
     await settle(window)
