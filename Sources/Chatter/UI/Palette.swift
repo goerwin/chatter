@@ -8,25 +8,19 @@ enum Palette {
     /// Behind the messages and the composer, in both layouts.
     static let conversation = Color(nsColor: .textBackgroundColor)
     /// The composer card and quiet controls on the conversation.
-    static let surface = dynamic(light: .black.withAlphaComponent(0.04), dark: .white.withAlphaComponent(0.06))
+    static let surface = Color(nsColor: .dynamic(light: .black.withAlphaComponent(0.04), dark: .white.withAlphaComponent(0.06)))
     /// Hairline borders: the composer, the inset layout's card, queued messages.
-    static let border = dynamic(light: .black.withAlphaComponent(0.1), dark: .white.withAlphaComponent(0.12))
+    static let border = Color(nsColor: .dynamic(light: .black.withAlphaComponent(0.1), dark: .white.withAlphaComponent(0.12)))
     /// Your messages: a soft wash of the accent behind normal text.
     static let userBubble = AnyShapeStyle(.tint.opacity(0.16))
     /// Text on the accent, like the send button.
     static let onAccent = Color.white
     /// A disabled button's fill and text.
-    static let disabledFill = dynamic(light: .black.withAlphaComponent(0.06), dark: .white.withAlphaComponent(0.08))
+    static let disabledFill = Color(nsColor: .dynamic(light: .black.withAlphaComponent(0.06), dark: .white.withAlphaComponent(0.08)))
     static let disabledText = Color(nsColor: .tertiaryLabelColor)
     /// The Stop button: the text color, so it stands apart from the accent.
     static let stopFill = Color(nsColor: .labelColor)
     static let stopText = Color(nsColor: .textBackgroundColor)
-
-    static func dynamic(light: NSColor, dark: NSColor) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-        })
-    }
 
     /// Code in replies' code blocks, like One Dark and One Light (from Flyder). Each keeps
     /// at least 4.5:1 contrast on a code block in its mode.
@@ -44,7 +38,7 @@ enum Palette {
             func color(_ hex: UInt32) -> NSColor {
                 NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
             }
-            return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light) }
+            return .dynamic(light: color(light), dark: color(dark))
         }
     }
 }

@@ -13,15 +13,9 @@ extension NSAttributedString.Key {
 }
 
 final class RoundedCodeLayoutManager: NSLayoutManager {
-    static let chipColor = NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.07)
-    }
+    static let chipColor = NSColor.dynamic(light: .black.withAlphaComponent(0.07), dark: .white.withAlphaComponent(0.1))
 
-    static let blockColor = NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? .white.withAlphaComponent(0.06) : .black.withAlphaComponent(0.045)
-    }
+    static let blockColor = NSColor.dynamic(light: .black.withAlphaComponent(0.045), dark: .white.withAlphaComponent(0.06))
 
     /// The box of each code block, with the text it holds.
     func codeBlocks() -> [(range: NSRange, rect: NSRect)] {

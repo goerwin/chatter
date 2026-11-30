@@ -7,7 +7,7 @@ enum AccentColors {
     /// bright, and at least 3:1 against the window (the minimum for controls and icons).
     static func soft(_ base: NSColor) -> NSColor {
         NSColor(name: nil) { appearance in
-            let dark = isDark(appearance)
+            let dark = appearance.isDark
             var color = resolve(base, in: appearance)
             var (hue, saturation, brightness, alpha) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
             color.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
@@ -32,10 +32,6 @@ enum AccentColors {
             color = color.blended(withFraction: 0.05, of: target) ?? color
         }
         return color
-    }
-
-    private static func isDark(_ appearance: NSAppearance) -> Bool {
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
 
     /// The conversation's background in each mode.

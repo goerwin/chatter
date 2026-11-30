@@ -17,11 +17,12 @@ extension ThemeColor {
     var color: Color { Color(nsColor: nsColor) }
 
     var nsColor: NSColor {
-        NSColor(name: nil) { appearance in
-            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        }
+        .dynamic(light: light.nsColor, dark: dark.nsColor)
     }
+}
+
+extension RGBColor {
+    var nsColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 }
 
 extension RGBColor {
