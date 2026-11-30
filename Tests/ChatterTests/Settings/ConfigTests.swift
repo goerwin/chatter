@@ -33,9 +33,11 @@ final class ConfigTests: XCTestCase {
     }
 
     func testDefaultModelAndEffortForChatsFromOtherApps() throws {
-        XCTAssertNil(try Config.parse(Data("{}".utf8)).defaultSelection, "Unset: the one you used last")
+        let haiku = ModelEntry(source: .claudeCode, id: "haiku", name: "Haiku")
+        XCTAssertNil(try Config.parse(Data("{}".utf8)).defaultSelection(in: [haiku]), "Unset: the one you used last")
         let config = try Config.parse(Data(#"{ "defaultModel": "claudeCode:haiku", "defaultEffort": "low" }"#.utf8))
-        XCTAssertEqual(config.defaultSelection, ModelSelection(key: "claudeCode:haiku", effort: .low))
+        XCTAssertEqual(config.defaultSelection(in: [haiku]), ModelSelection(key: "claudeCode:haiku", effort: .low))
+        XCTAssertEqual(config.defaultSelection(in: []), ModelSelection(effort: .low), "A default model that's off on this Mac is skipped")
     }
 
     func testMistakesExplainHowToFixThem() {

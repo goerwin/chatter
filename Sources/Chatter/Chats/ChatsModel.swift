@@ -168,17 +168,29 @@ final class ChatsModel {
                 update(id) { chat in
                     chat.messages = []
                     chat.instructions = request.instructions
-                    chat.model = request.model ?? defaultSelection() ?? lastSelection
+                    chat.model = selection(for: request)
                 }
-            } else if let model = request.model {
-                update(id) { $0.model = model }
+            } else if request.model != nil {
+                update(id) { $0.model = selection(for: request, current: $0.model) }
             }
         } else {
             id = makeChat(name: request.chat, instructions: request.instructions)
-            update(id) { $0.model = request.model ?? defaultSelection() ?? lastSelection }
+            update(id) { $0.model = selection(for: request) }
         }
         selectedChatID = id
         send(request.message, to: id, interrupting: false)
+    }
+
+    /// The model and effort for a chat another app sends to: what it asked for, then Settings'
+    /// default, then the one you used last. `current` is the chat's own, which a request that
+    /// names no model keeps.
+    private func selection(for request: ChatRequest, current: ModelSelection? = nil) -> ModelSelection {
+        let fallback = current
+            ?? defaultSelection().map { ModelSelection(key: $0.key ?? lastSelection.key, effort: $0.effort) }
+            ?? lastSelection
+        guard let requested = request.model else { return fallback }
+        guard requested.key != nil else { return ModelSelection(key: fallback.key, effort: requested.effort ?? fallback.effort) }
+        return requested
     }
 
     private func makeChat(name: String? = nil, instructions: String? = nil) -> Chat.ID {

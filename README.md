@@ -22,7 +22,7 @@ Requires macOS 26 or later. Apple Intelligence requires a supported Mac with App
 
 ## Settings
 
-Command+, opens Settings: **General** (layout and accent color), **Models** (sources, API accounts, and the models in the picker) and **Shortcuts** (click a shortcut, then press the new keys). Everything except API keys (kept in the Keychain) is saved in `~/.config/chatter/config.json`, which you can also edit with **Open Settings File**: add only what you want to change, and saving applies it.
+Command+, opens Settings: **General** (layout and accent color), **Models** (sources, API accounts, and the models in the picker) and **Shortcuts** (click a shortcut, then press the new keys). Everything except what's set per Mac (below) is saved in `~/.config/chatter/config.json`, which you can also edit with **Open Settings File**: add only what you want to change, and saving applies it.
 
 ```json
 {
@@ -38,7 +38,7 @@ Command+, opens Settings: **General** (layout and accent color), **Models** (sou
 | `layout` | `"studio"` | `"studio"`, `"inset"` | How the conversation sits in the window: flat next to the sidebar, or on a raised card. |
 | `accentColor` | the system accent | `"#7c83ff"`, or `{ "light": "#4f56d9", "dark": "#7c83ff" }` | The color of your messages, the send button and other highlights. |
 | `instructions` | none | text | Instructions for every chat, sent to every model, like "Keep answers short". Edit them in Settings › General. |
-| `accounts` | none | `[{ "id": "work", "name": "Work", "type": "anthropic", "baseURL": "https://…", "keyHeader": "bearer" }]` | API accounts, like a company gateway. Add them in Settings › Models; their keys stay in the Keychain. `type` is `anthropic`, `openai` or `openaiCompatible`. `baseURL` is optional, without `/v1` (defaults: Anthropic's, OpenAI's, or `http://localhost:11434`). `keyHeader` is `x-api-key` (default) or `bearer`, Anthropic only. |
+| `accounts` | none | `[{ "id": "work", "name": "Work", "type": "anthropic", "keyHeader": "bearer" }]` | API accounts, like a company gateway. Add them in Settings › Models. `type` is `anthropic`, `openai` or `openaiCompatible`. `keyHeader` is `x-api-key` (default) or `bearer`, Anthropic only. Each Mac keeps its own key (Keychain), base URL, and whether the account is on, so this file can be the same on every Mac. |
 | `models` | none | `[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]` | The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `appleIntelligence` or an account's `id`; `name` and `effort` (`low` to `max`; Claude Code, Anthropic and OpenAI) are optional. |
 | `defaultModel` | the one you used last | a model from `models`, as `"source:id"`, like `"claudeCode:haiku"` | The model `Chatter send` uses without `--model`. Set it in Settings › General. |
 | `defaultEffort` | the model's own | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | The effort `Chatter send` uses without `--effort`, for models that take one. Set it in Settings › General. |
@@ -97,10 +97,12 @@ Chatter starts with no models. Open Settings › Models (or choose **Add a Model
 
 - **Claude Code:** uses the Claude Code you have installed and the account you're signed in to there (run `claude` in Terminal, then `/login`). Opus, Sonnet and Haiku always mean the latest version; add an exact model ID for a fixed one. Chatter runs it without tools, plugins or saved sessions, and sends the whole chat with each message.
 - **Apple Intelligence:** on this Mac, private and offline, on Macs that support it.
-- **Accounts:** add as many as you like with **Add Account…**, each with a name, an optional base URL (for a company gateway) and a key, kept in the Keychain. Their models are listed by the API, and replies stream.
+- **Accounts:** add as many as you like with **Add Account…**, each with a name, an optional base URL (for a company gateway) and a key. Their models are listed by the API, and replies stream.
   - **Anthropic:** the Messages API, with a key from platform.claude.com or your gateway. Gateways often want the key sent as `Authorization: Bearer` (**Send key as**). If a safety check declines a reply on Opus or Sonnet, the API answers with a fallback model instead.
   - **OpenAI:** the Responses API.
   - **OpenAI-compatible:** Chat Completions, for Ollama (`http://localhost:11434`), LM Studio (`http://localhost:1234`) or a gateway. The key is optional.
+
+Some settings belong to each Mac, so the settings file can be the same on all of them (for example, installed from your dotfiles): API keys (Keychain), account base URLs, and each source's on/off switch in the Models sidebar. A source that's off keeps its settings, but its models leave the picker and `Chatter send` on that Mac. `Chatter send --model` with a model that isn't available falls back to the default model, with a warning.
 
 Claude Code, Anthropic and OpenAI models have an **effort** level: how hard the model thinks before answering, from Low to Max (OpenAI's highest is Extra High). Set a default per model in Settings, or change it for the selected model with the control next to the picker.
 

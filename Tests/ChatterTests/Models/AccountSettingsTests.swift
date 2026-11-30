@@ -7,9 +7,11 @@ import XCTest
 final class AccountSettingsTests: XCTestCase {
     private var file: URL!
     private let secrets = InMemorySecretStore()
+    private var machine: MachineSettings!
 
     override func setUp() async throws {
         file = FileManager.default.temporaryDirectory.appending(path: "\(UUID())/config.json")
+        machine = MachineSettings(defaults: UserDefaults(suiteName: "chatter-tests-\(UUID())")!)
     }
 
     override func tearDown() async throws {
@@ -17,7 +19,7 @@ final class AccountSettingsTests: XCTestCase {
     }
 
     func testAddingAGatewayAccountSavesItAndItsKey() async throws {
-        let settings = SettingsStore(fileURL: file)
+        let settings = SettingsStore(fileURL: file, machine: machine)
         var added: String?
         let window = makeWindow(AddAccountSheet(settings: settings, secrets: secrets) { added = $0 })
         defer { window.close() }
@@ -33,10 +35,13 @@ final class AccountSettingsTests: XCTestCase {
 
         XCTAssertEqual(added, "gocode")
         XCTAssertEqual(settings.config.accounts, [
-            Account(id: "gocode", name: "GoCode", kind: .anthropic, baseURL: URL(string: "https://gateway.example.com")),
+            Account(id: "gocode", name: "GoCode", kind: .anthropic),
         ])
+        XCTAssertEqual(settings.accounts.first?.url.absoluteString, "https://gateway.example.com", "No trailing slash")
         XCTAssertEqual(secrets.values["account:gocode"], "sk-gateway", "The key goes to the Keychain")
-        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("sk-gateway"), "Never in the settings file")
+        let saved = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(saved.contains("sk-gateway"), "Never in the settings file")
+        XCTAssertFalse(saved.contains("gateway.example.com"), "The base URL is for this Mac only")
     }
 
     func testDeletingAnAccountRemovesItsModelsAndKey() throws {
@@ -48,9 +53,11 @@ final class AccountSettingsTests: XCTestCase {
           "defaultModel": "work:gpt-5.5"
         }
         """#.utf8).write(to: file)
-        let settings = SettingsStore(fileURL: file)
+        let settings = SettingsStore(fileURL: file, machine: machine)
         let account = try XCTUnwrap(settings.config.accounts.first)
         secrets.values[account.secretName] = "sk-test"
+        machine.setBaseURL(URL(string: "https://gateway.example.com"), forAccount: "work")
+        machine.setOn(false, source: "work")
 
         try settings.deleteAccount(account, secrets: secrets)
 
@@ -58,6 +65,35 @@ final class AccountSettingsTests: XCTestCase {
         XCTAssertEqual(settings.config.models.map(\.key), ["claudeCode:opus"])
         XCTAssertNil(settings.config.defaultModel)
         XCTAssertNil(secrets.values[account.secretName])
+        XCTAssertEqual(machine.baseURLs, [:])
+        XCTAssertEqual(machine.sourcesOff, [])
+    }
+
+    func testEachMacKeepsItsOwnSwitchesAndAddresses() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"""
+        {
+          "accounts": [{ "id": "gocode", "name": "GoCode", "type": "anthropic", "keyHeader": "bearer" }],
+          "models": [{ "source": "claudeCode", "id": "opus" }, { "source": "gocode", "id": "claude-opus-5-5" }]
+        }
+        """#.utf8).write(to: file)
+        let suite = "chatter-tests-\(UUID())"
+        let work = SettingsStore(fileURL: file, machine: MachineSettings(defaults: UserDefaults(suiteName: suite)!))
+        XCTAssertEqual(work.models.map(\.key), ["claudeCode:opus", "gocode:claude-opus-5-5"], "Everything starts on")
+
+        work.machine.setBaseURL(URL(string: "https://gateway.example.com"), forAccount: "gocode")
+        guard case .account(let gateway) = work.models.last?.source else { return XCTFail("GoCode's model must use the account") }
+        XCTAssertEqual(gateway.url.absoluteString, "https://gateway.example.com")
+
+        work.machine.setOn(false, source: "gocode")
+        XCTAssertEqual(work.models.map(\.key), ["claudeCode:opus"], "Off: its models leave this Mac's picker")
+        XCTAssertEqual(work.config.models.count, 2, "The settings file is unchanged")
+
+        let reopened = MachineSettings(defaults: UserDefaults(suiteName: suite)!)
+        XCTAssertFalse(reopened.isOn(.account(gateway)), "Kept across launches")
+        XCTAssertEqual(reopened.baseURLs["gocode"]?.absoluteString, "https://gateway.example.com")
+        let otherMac = MachineSettings(defaults: UserDefaults(suiteName: "chatter-tests-\(UUID())")!)
+        XCTAssertEqual(otherMac.models(in: work.config).count, 2, "Another Mac keeps its own choice")
     }
 
     func testNewAccountIDsComeFromTheirNames() {

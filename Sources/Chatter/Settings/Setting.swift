@@ -28,8 +28,8 @@ extension Config {
         },
         Setting(
             key: "accounts", defaultValue: "none",
-            values: #"`[{ "id": "work", "name": "Work", "type": "anthropic", "baseURL": "https://…", "keyHeader": "bearer" }]`"#,
-            summary: "API accounts, like a company gateway. Add them in Settings › Models; their keys stay in the Keychain. `type` is `anthropic`, `openai` or `openaiCompatible`. `baseURL` is optional, without `/v1` (defaults: Anthropic's, OpenAI's, or `http://localhost:11434`). `keyHeader` is `x-api-key` (default) or `bearer`, Anthropic only."
+            values: #"`[{ "id": "work", "name": "Work", "type": "anthropic", "keyHeader": "bearer" }]`"#,
+            summary: "API accounts, like a company gateway. Add them in Settings › Models. `type` is `anthropic`, `openai` or `openaiCompatible`. `keyHeader` is `x-api-key` (default) or `bearer`, Anthropic only. Each Mac keeps its own key (Keychain), base URL, and whether the account is on, so this file can be the same on every Mac."
         ) { value, config throws(ConfigError) in
             guard let list = value as? [Any] else {
                 throw ConfigError(message: "\"accounts\" must be a list, like [{ \"id\": \"work\", \"name\": \"Work\", \"type\": \"anthropic\" }].")
@@ -49,12 +49,6 @@ extension Config {
                     throw ConfigError(message: "\"\(label).type\" must be one of \(Account.Kind.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")).")
                 }
                 var account = Account(id: id, name: name, kind: kind)
-                if let raw = item["baseURL"] {
-                    guard let url = (raw as? String).flatMap(Account.baseURL(from:)) else {
-                        throw ConfigError(message: "\"\(label).baseURL\" must be a web address, like \"https://api.anthropic.com\".")
-                    }
-                    account.baseURL = url
-                }
                 if let raw = item["keyHeader"] {
                     guard kind == .anthropic else { throw ConfigError(message: "\"\(label).keyHeader\" only applies to Anthropic accounts.") }
                     guard let header = (raw as? String).flatMap(Account.KeyHeader.init(rawValue:)) else {
@@ -62,7 +56,7 @@ extension Config {
                     }
                     account.keyHeader = header
                 }
-                let unknown = Set(item.keys).subtracting(["id", "name", "type", "baseURL", "keyHeader"])
+                let unknown = Set(item.keys).subtracting(["id", "name", "type", "keyHeader"])
                 if let key = unknown.sorted().first { throw ConfigError(message: "\"\(label)\" has an unknown field \"\(key)\".") }
                 return account
             }

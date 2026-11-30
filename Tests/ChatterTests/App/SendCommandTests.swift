@@ -96,8 +96,12 @@ final class SendCommandModelTests: XCTestCase {
         XCTAssertEqual(try parse(["--model", "claudeCode:opus"]).model, ModelSelection(key: "claudeCode:opus"))
         XCTAssertEqual(try parse(["--effort", "max"]).model, ModelSelection(effort: .max))
 
+        var warnings: [String] = []
+        let missing = try SendCommand.parse(["--model", "gpt", "--effort", "high", "Hi"], models: models, warn: { warnings.append($0) }, standardInput: { "" })
+        XCTAssertEqual(missing.model, ModelSelection(effort: .high), "A model that isn't on this Mac falls back to the default")
+        XCTAssertEqual(warnings, ["\"gpt\" isn't available on this Mac, so Chatter uses the default model. Models: claudeCode:haiku, claudeCode:opus, work:opus, appleIntelligence:default."])
+
         for (arguments, problem) in [
-            (["--model", "gpt"], "There's no model \"gpt\" in Settings › Models. Models: claudeCode:haiku, claudeCode:opus, work:opus, appleIntelligence:default."),
             (["--model", "opus"], "\"opus\" matches several models. Use one of: claudeCode:opus, work:opus."),
             (["--effort", "huge"], "--effort must be one of low, medium, high, xhigh, max."),
             (["--model", "default", "--effort", "low"], "Apple Intelligence doesn't take an effort level."),
@@ -136,5 +140,11 @@ final class SendCommandModelTests: XCTestCase {
         model.receive(ChatRequest(message: "Three", chat: "Translate"))
         await waitUntil { provider.requests.count == 3 }
         XCTAssertEqual(used.last, ModelSelection(key: "claudeCode:opus"), "No default: the one you used last")
+        provider.finish("Done")
+        await waitUntil { !model.isGenerating }
+
+        model.receive(ChatRequest(message: "Four", chat: "Summarize", model: ModelSelection(effort: .high)))
+        await waitUntil { provider.requests.count == 4 }
+        XCTAssertEqual(used.last, ModelSelection(key: "claudeCode:opus", effort: .high), "Only an effort: the fallback model at that effort")
     }
 }

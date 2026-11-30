@@ -25,8 +25,8 @@ final class ModelSetupTests: XCTestCase {
             { "source": "gocode", "id": "claude-opus-5-5", "effort": "max" }
           ],
           "accounts": [
-            { "id": "local", "name": "Local", "type": "openaiCompatible", "baseURL": "http://localhost:1234/" },
-            { "id": "gocode", "name": "GoCode", "type": "anthropic", "baseURL": "https://gateway.example.com", "keyHeader": "bearer" }
+            { "id": "local", "name": "Local", "type": "openaiCompatible" },
+            { "id": "gocode", "name": "GoCode", "type": "anthropic", "keyHeader": "bearer" }
           ],
           "defaultModel": "gocode:claude-opus-5-5"
         }
@@ -34,7 +34,6 @@ final class ModelSetupTests: XCTestCase {
         XCTAssertEqual(config.models.map(\.key), ["claudeCode:opus", "local:qwen3:8b", "gocode:claude-opus-5-5"])
         XCTAssertEqual(config.models[0].effort, .high)
         XCTAssertEqual(config.models[1].name, "qwen3:8b")
-        XCTAssertEqual(config.accounts[0].url.absoluteString, "http://localhost:1234", "No trailing slash")
         XCTAssertEqual(config.accounts[1].keyHeader, .bearer)
         XCTAssertEqual(config.models[2].source.title, "GoCode")
 
@@ -46,7 +45,7 @@ final class ModelSetupTests: XCTestCase {
             (#"{ "accounts": [{ "id": "Work", "name": "W", "type": "anthropic" }] }"#, "lower case letters"),
             (#"{ "accounts": [{ "id": "w", "name": "W", "type": "anthropic" }, { "id": "w", "name": "X", "type": "openai" }] }"#, "Two accounts"),
             (#"{ "accounts": [{ "id": "w", "name": "W", "type": "gemini" }] }"#, #""accounts[0].type" must be one of"#),
-            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "baseURL": "localhost" }] }"#, "must be a web address"),
+            (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "baseURL": "https://x.com" }] }"#, #"unknown field "baseURL""#),
             (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "keyHeader": "bearer" }] }"#, "only applies to Anthropic"),
             (#"{ "accounts": [{ "id": "w", "name": "W", "type": "openai", "apiKey": "sk" }] }"#, #"unknown field "apiKey""#),
             (#"{ "defaultModel": "work:opus" }"#, #""defaultModel" must be a source"#),

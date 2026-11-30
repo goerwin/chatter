@@ -12,6 +12,8 @@ final class SettingsStore {
     private(set) var error: String?
     /// The Settings window's open tab.
     var selectedTab = SettingsTab.general
+    /// What's set on this Mac only.
+    let machine: MachineSettings
 
     @ObservationIgnored let fileURL: URL
     @ObservationIgnored private var stamp: [FileAttributeKey: AnyHashable]?
@@ -26,8 +28,9 @@ final class SettingsStore {
         return FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/chatter/config.json")
     }()
 
-    init(fileURL: URL = SettingsStore.defaultFileURL) {
+    init(fileURL: URL = SettingsStore.defaultFileURL, machine: MachineSettings = MachineSettings()) {
         self.fileURL = fileURL
+        self.machine = machine
         reloadIfChanged(force: true)
         watchDirectory()
         // Editors that save in place don't change the folder; catch those on return.
@@ -52,6 +55,12 @@ final class SettingsStore {
     }
 
     func dismissError() { error = nil }
+
+    /// The models you can use on this Mac.
+    var models: [ModelEntry] { machine.models(in: config) }
+
+    /// The accounts, with this Mac's base URLs.
+    var accounts: [Account] { machine.accounts(in: config) }
 
     /// Changes the file's JSON and applies it. The change must leave a valid file: the same
     /// checks as loading run first, and a mistake is thrown without writing anything.

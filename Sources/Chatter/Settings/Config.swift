@@ -27,9 +27,11 @@ struct Config: Equatable, Sendable {
     /// Your instructions for every chat, sent to every model after Chatter's own.
     var instructions: String?
 
-    /// The model and effort for `Chatter send`, if you chose them.
-    var defaultSelection: ModelSelection? {
-        defaultModel == nil && defaultEffort == nil ? nil : ModelSelection(key: defaultModel, effort: defaultEffort)
+    /// The model and effort for `Chatter send`, if you chose them. A default model that isn't
+    /// among `models` (removed, or off on this Mac) is left out.
+    func defaultSelection(in models: [ModelEntry]) -> ModelSelection? {
+        let model = models.contains { $0.key == defaultModel } ? defaultModel : nil
+        return model == nil && defaultEffort == nil ? nil : ModelSelection(key: model, effort: defaultEffort)
     }
 
     /// The shortcut a command uses. A key the config gives to one command is taken from

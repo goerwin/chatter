@@ -42,7 +42,9 @@ struct GeneralSettingsView: View {
                     set: { key in save { $0["defaultModel"] = key } }
                 )) {
                     Text("Last used").tag(String?.none)
-                    ForEach(settings.config.models, id: \.key) { Text($0.name).tag(String?.some($0.key)) }
+                    ForEach(settings.config.models, id: \.key) { entry in
+                        Text(settings.machine.isOn(entry.source) ? entry.name : "\(entry.name) (Off on this Mac)").tag(String?.some(entry.key))
+                    }
                 }
                 .pickerStyle(.menu)
                 Picker("Default effort", selection: Binding(

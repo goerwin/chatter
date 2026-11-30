@@ -11,7 +11,8 @@ enum SendCommand {
       --instructions TEXT   Instructions for every message in a new or replaced chat.
       --replace             Clear the named chat's messages and instructions first.
       --model MODEL         A model from Settings › Models, by name, ID or "source:id".
-                            Default: Settings' default model.
+                            Default, or when it isn't available on this Mac:
+                            Settings' default model, then the one you used last.
       --effort LEVEL        low, medium, high, xhigh or max (Claude and OpenAI).
                             Default: Settings' default effort.
       MESSAGE               The message to send. Use - to read it from standard input.
@@ -29,8 +30,12 @@ enum SendCommand {
         }
     }
 
-    /// - Parameter models: the models in Settings, which `--model` picks from.
-    static func parse(_ arguments: [String], models: [ModelEntry] = [], standardInput: () -> String) throws(Failure) -> ChatRequest {
+    /// - Parameters:
+    ///   - models: the models you can use on this Mac, which `--model` picks from.
+    ///   - warn: tells you a `--model` isn't available, so the default is used instead.
+    static func parse(
+        _ arguments: [String], models: [ModelEntry] = [], warn: (String) -> Void = { _ in }, standardInput: () -> String
+    ) throws(Failure) -> ChatRequest {
         var chat: String?
         var modelName: String?
         var effortName: String?
@@ -60,7 +65,7 @@ enum SendCommand {
             throw .usage("The message is empty.")
         }
         if replace, chat == nil { throw .usage("--replace needs --chat.") }
-        let entry = try modelName.map { name throws(Failure) in try model(named: name, in: models) }
+        let entry = try modelName.flatMap { name throws(Failure) in try model(named: name, in: models, warn: warn) }
         let effort = try effortName.map { name throws(Failure) -> Effort in
             guard let effort = Effort(rawValue: name) else {
                 throw .usage("--effort must be one of \(Effort.allCases.map(\.rawValue).joined(separator: ", ")).")
@@ -79,15 +84,17 @@ enum SendCommand {
         )
     }
 
-    /// A model by its "source:id" key, ID or name, ignoring case.
-    private static func model(named name: String, in models: [ModelEntry]) throws(Failure) -> ModelEntry {
+    /// A model by its "source:id" key, ID or name, ignoring case. Nil, with a warning, when there's none.
+    private static func model(named name: String, in models: [ModelEntry], warn: (String) -> Void) throws(Failure) -> ModelEntry? {
         let matches = models.filter { $0.key == name }.isEmpty
             ? models.filter { $0.id.caseInsensitiveCompare(name) == .orderedSame || $0.name.caseInsensitiveCompare(name) == .orderedSame }
             : models.filter { $0.key == name }
         let available = models.map(\.key).joined(separator: ", ")
         switch matches.count {
         case 1: return matches[0]
-        case 0: throw .usage("There's no model \"\(name)\" in Settings › Models. " + (models.isEmpty ? "Add one there first." : "Models: \(available)."))
+        case 0:
+            warn("\"\(name)\" isn't available on this Mac, so Chatter uses the default model. " + (models.isEmpty ? "Add models in Settings › Models." : "Models: \(available)."))
+            return nil
         default: throw .usage("\"\(name)\" matches several models. Use one of: \(matches.map(\.key).joined(separator: ", ")).")
         }
     }
@@ -100,7 +107,10 @@ enum SendCommand {
         }
         do {
             let settings = (try? Data(contentsOf: SettingsStore.defaultFileURL)).flatMap { try? Config.parse($0) } ?? Config()
-            let request = try parse(arguments, models: settings.models) {
+            let models = MainActor.assumeIsolated { MachineSettings().models(in: settings) }
+            let request = try parse(arguments, models: models, warn: { warning in
+                FileHandle.standardError.write(Data("chatter: \(warning)\n".utf8))
+            }) {
                 String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
             }
             try deliver(request, to: Bundle.main.bundleURL)

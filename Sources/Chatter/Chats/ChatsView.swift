@@ -18,7 +18,7 @@ struct ChatsView: View {
     @Environment(\.openSettings) private var openSettings
 
     private func conversation() -> ConversationView {
-        ConversationView(model: model, models: settings.config.models) {
+        ConversationView(model: model, models: settings.models) {
             settings.selectedTab = .models
             openSettings()
         }

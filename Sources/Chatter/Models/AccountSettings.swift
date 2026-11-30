@@ -38,7 +38,7 @@ struct AccountSection: View {
                 }
             }
         } header: {
-            Text(account.kind.title)
+            Text(settings.machine.isOn(.account(account)) ? account.kind.title : "\(account.kind.title) - Off on this Mac")
         } footer: {
             Text(footer).foregroundStyle(.secondary)
         }
@@ -57,7 +57,7 @@ struct AccountSection: View {
     }
 
     private var footer: String {
-        let address = "Leave Base URL empty for \(account.kind.defaultBaseURL.absoluteString). The key is kept in your Keychain, never in the settings file."
+        let address = "Leave Base URL empty for \(account.kind.defaultBaseURL.absoluteString). The base URL and key are for this Mac only, never in the settings file."
         return switch account.kind {
         case .anthropic: "Claude through the Anthropic API, or a gateway that serves it. Gateways often want the key as Authorization: Bearer. \(address)"
         case .openai: "OpenAI's Responses API, or a gateway that serves it. \(address)"
@@ -71,7 +71,7 @@ struct AccountSection: View {
             onError("The base URL must be a web address, like \(account.kind.defaultBaseURL.absoluteString).")
             return
         }
-        save { $0["baseURL"] = text.isEmpty ? nil : Account.baseURL(from: text)?.absoluteString }
+        settings.machine.setBaseURL(Account.baseURL(from: text), forAccount: account.id)
     }
 
     private func saveKey(_ key: String?) {
@@ -140,7 +140,8 @@ struct DeleteAccountSection: View {
 }
 
 extension SettingsStore {
-    /// Removes an account with its models, the default model if it was one of them, and its key.
+    /// Removes an account with its models, the default model if it was one of them, and what
+    /// this Mac keeps for it: its key, base URL and switch.
     func deleteAccount(_ account: Account, secrets: any SecretStore) throws(ConfigError) {
         let id = account.id
         try change { values in
@@ -153,6 +154,7 @@ extension SettingsStore {
             if (values["defaultModel"] as? String)?.hasPrefix("\(id):") == true { values["defaultModel"] = nil }
         }
         try? secrets.setSecret(nil, for: account.secretName)
+        machine.forget(account: id)
     }
 }
 
@@ -190,7 +192,7 @@ struct AddAccountSheet: View {
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            Text("Leave Base URL empty for \(kind.defaultBaseURL.absoluteString). The key is kept in your Keychain.")
+            Text("Leave Base URL empty for \(kind.defaultBaseURL.absoluteString). The base URL and key are for this Mac only.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             if let message {
@@ -219,11 +221,11 @@ struct AddAccountSheet: View {
         }
         let id = Account.makeID(from: name, taken: Set(settings.config.accounts.map(\.id)))
         var account: [String: Any] = ["id": id, "name": name, "type": kind.rawValue]
-        if let url { account["baseURL"] = url.absoluteString }
         if kind == .anthropic, keyHeader != .apiKey { account["keyHeader"] = keyHeader.rawValue }
         var failed = false
         AccountSection.changeAccounts(settings, onError: { failed = true; message = $0 }) { $0.append(account) }
         guard !failed else { return }
+        settings.machine.setBaseURL(url, forAccount: id)
         do {
             try secrets.setSecret(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), for: Account(id: id, name: name, kind: kind).secretName)
         } catch {

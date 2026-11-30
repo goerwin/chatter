@@ -34,9 +34,9 @@ struct ChatterApp: App {
         _settings = State(initialValue: settings)
         let make = ModelRouter.providers(secrets: secrets, instructions: { settings.config.instructions })
         let chats = ChatsModel(storage: FileChatStorage.default, lastSelection: lastUsed.selection, openChatID: lastUsed.openChat,
-            defaultSelection: { settings.config.defaultSelection }
+            defaultSelection: { settings.config.defaultSelection(in: settings.models) }
         ) { selection, instructions in
-            ModelRouter.provider(for: selection, models: settings.config.models, chatInstructions: instructions, make: make)
+            ModelRouter.provider(for: selection, models: settings.models, chatInstructions: instructions, make: make)
         }
         chats.onSelectionChange = { lastUsed.selection = $0 }
         chats.onOpenChatChange = { lastUsed.openChat = $0 }

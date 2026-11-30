@@ -2,7 +2,8 @@ import FoundationModels
 import SwiftUI
 
 /// Settings › Models: pick a source (a built-in one or an account), then turn on the models
-/// you want in the picker. Everything is saved in the settings file, except API keys (Keychain).
+/// you want in the picker. Each source's switch, an account's base URL and its key are for this
+/// Mac only; everything else is saved in the settings file.
 struct ModelsSettingsView: View {
     let settings: SettingsStore
     let secrets: any SecretStore
@@ -10,7 +11,7 @@ struct ModelsSettingsView: View {
     @State private var hovered: String?
     @State private var isAdding = false
 
-    private var accounts: [ModelSource] { settings.config.accounts.map(ModelSource.account) }
+    private var accounts: [ModelSource] { settings.accounts.map(ModelSource.account) }
     private var source: ModelSource { (ModelSource.builtIn + accounts).first { $0.id == selected } ?? .claudeCode }
 
     var body: some View {
@@ -41,10 +42,23 @@ struct ModelsSettingsView: View {
     }
 
     private func row(_ item: ModelSource) -> some View {
-        Label {
-            Text(item.title)
-        } icon: {
-            Image(systemName: Self.icon(for: item)).foregroundStyle(.tint)
+        let isOn = settings.machine.isOn(item)
+        return HStack {
+            Label {
+                Text(item.title)
+            } icon: {
+                Image(systemName: Self.icon(for: item)).foregroundStyle(.tint)
+            }
+            .opacity(isOn ? 1 : 0.45)
+            Spacer(minLength: 4)
+            Toggle("Use \(item.title) on this Mac", isOn: Binding(
+                get: { isOn },
+                set: { settings.machine.setOn($0, source: item.id) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .help("Off: its models leave the picker on this Mac. Other Macs keep their own choice.")
         }
         .tag(item.id)
         .selectableRow(isSelected: selected == item.id, isHovered: hovered == item.id) { hovering in
@@ -94,7 +108,7 @@ private struct SourceModelsView: View {
                 Section {
                     LabeledContent("Status", value: status)
                 } header: {
-                    Text(source.title)
+                    Text(settings.machine.isOn(source) ? source.title : "\(source.title) - Off on this Mac")
                 } footer: {
                     Text(footer).foregroundStyle(.secondary)
                 }
