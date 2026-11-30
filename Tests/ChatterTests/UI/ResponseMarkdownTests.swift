@@ -115,6 +115,7 @@ final class ResponseMarkdownTests: XCTestCase {
 
         let buttons = descendants(of: CodeCopyButton.self, in: window.contentView!)
         XCTAssertEqual(buttons.count, 2)
+        XCTAssertTrue(buttons.allSatisfy(\.isHidden), "Copy buttons show only while hovering their block")
         XCTAssertLessThan(buttons[0].frame.minY, buttons[1].frame.minY)
         buttons[0].performClick(nil)
         XCTAssertEqual(pasteboard.string(forType: .string), "make test\nmake build")

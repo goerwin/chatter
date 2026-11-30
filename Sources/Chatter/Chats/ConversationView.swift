@@ -44,7 +44,7 @@ struct ConversationView: View {
 private struct MessageList: View {
     let chat: Chat
     let model: ChatsModel
-    @State private var position = ScrollPosition(idType: ChatMessage.ID.self, edge: .bottom)
+    @State private var position = ScrollPosition(idType: ChatMessage.ID.self)
     @State private var followsReply = true
     /// The message the keyboard is on, while the list has keyboard focus.
     @State private var keyboardMessageID: ChatMessage.ID?
@@ -90,14 +90,14 @@ private struct MessageList: View {
         .scrollPosition($position)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.visibleRect.maxY >= geometry.contentSize.height + geometry.contentInsets.bottom - 24
-        } action: { _, isAtBottom in
-            followsReply = isAtBottom
-        }
-        // Follow a growing reply only while the reader is already at the bottom.
-        .onChange(of: chat.messages.last?.content) {
-            if followsReply { position.scrollTo(edge: .bottom) }
+        // Stay at the bottom while content grows (a reply streaming in, or replies measuring
+        // their height as the chat opens), unless you've scrolled up to read.
+        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { old, new in
+            if new.contentSize.height != old.contentSize.height {
+                if followsReply { position.scrollTo(edge: .bottom) }
+            } else {
+                followsReply = new.visibleRect.maxY >= new.contentSize.height + new.contentInsets.bottom - 24
+            }
         }
         .onChange(of: chat.messages.count) {
             followsReply = true

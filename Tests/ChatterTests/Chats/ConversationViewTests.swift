@@ -74,4 +74,24 @@ final class ConversationViewTests: XCTestCase {
         await settle(window)
         XCTAssertFalse(scroll.hasVerticalScroller)
     }
+
+    func testOpeningALongChatShowsItsLastMessage() async throws {
+        var long = Chat()
+        for index in 1...8 {
+            long.messages.append(ChatMessage(role: .user, content: "Question \(index)"))
+            long.messages.append(ChatMessage(role: .assistant, content: (1...12).map { "Line \($0) of answer \(index), long enough to wrap across the column." }.joined(separator: "\n\n")))
+        }
+        let model = ChatsModel(storage: InMemoryChatStorage([long, Chat()]), provider: ScriptedProvider())
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+
+        model.selectedChatID = long.id
+        await settle(window, seconds: 0.6)
+        let scroll = try XCTUnwrap(descendants(of: NSScrollView.self, in: window.contentView!)
+            .max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) })
+        let document = try XCTUnwrap(scroll.documentView)
+        XCTAssertGreaterThan(document.frame.height, scroll.contentView.bounds.height * 2)
+        // The bottom inset is the space kept clear under the composer.
+        XCTAssertGreaterThanOrEqual(scroll.contentView.bounds.maxY, document.frame.height - 4, "The last message must be in view")
+    }
 }

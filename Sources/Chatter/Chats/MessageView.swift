@@ -107,15 +107,15 @@ struct MessageView: View {
     }
 }
 
-/// A fixed-size icon button. Its name is a tooltip, so it never changes size under the
-/// pointer; after a click the icon becomes a checkmark for a moment.
+/// A fixed-size icon button with hover and pressed backgrounds and a pointing-hand cursor.
+/// Its name is a tooltip, so it never changes size; after a click the icon becomes a
+/// checkmark for a moment.
 private struct ActionButton: View {
     static let size: CGFloat = 26
 
     let title: String
     let systemImage: String
     let action: () -> Void
-    @State private var isHovered = false
     @State private var done = false
 
     var body: some View {
@@ -129,15 +129,28 @@ private struct ActionButton: View {
         } label: {
             Image(systemName: done ? "checkmark" : systemImage)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(done ? AnyShapeStyle(.tint) : AnyShapeStyle(isHovered ? .primary : .secondary))
-                .frame(width: Self.size, height: Self.size)
-                .background(isHovered ? Palette.surface : .clear, in: .rect(cornerRadius: 7))
-                .contentShape(.rect(cornerRadius: 7))
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .buttonStyle(IconButtonStyle(isDone: done))
+        .pointerStyle(.link)
         .help(done ? "Copied" : title)
         .accessibilityLabel(title)
+    }
+}
+
+private struct IconButtonStyle: ButtonStyle {
+    let isDone: Bool
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(isHovered ? .primary : .secondary))
+            .frame(width: ActionButton.size, height: ActionButton.size)
+            .background(
+                Color.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.09 : 0),
+                in: .rect(cornerRadius: 7)
+            )
+            .contentShape(.rect(cornerRadius: 7))
+            .onHover { isHovered = $0 }
     }
 }
 

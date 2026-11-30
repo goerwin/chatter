@@ -71,6 +71,43 @@ final class SelectableTextView: NSTextView {
         placeCodeButtons()
     }
 
+    // A code block's copy button shows while the pointer is over that block.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self && area.userInfo?["codeBlocks"] != nil { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self, userInfo: ["codeBlocks": true]
+        ))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        showCodeButton(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        showCodeButton(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        showCodeButton(at: nil)
+    }
+
+    private func showCodeButton(at point: NSPoint?) {
+        guard let layout = layoutManager as? RoundedCodeLayoutManager else { return }
+        for (button, block) in zip(codeButtons, layout.codeBlocks()) {
+            button.isHidden = !(point.map { block.rect.contains($0) } ?? false)
+        }
+    }
+
+    /// Read-only text never scrolls its selection into view. Setting the text would
+    /// otherwise scroll the whole chat away from the latest message.
+    override func scrollRangeToVisible(_ range: NSRange) {}
+    override func scrollToVisible(_ rect: NSRect) -> Bool { false }
+
     /// One copy button at the top right of each code block's box.
     private func placeCodeButtons() {
         guard let layout = layoutManager as? RoundedCodeLayoutManager, let container = textContainer, let storage = textStorage else { return }
@@ -78,6 +115,7 @@ final class SelectableTextView: NSTextView {
         let blocks = layout.codeBlocks()
         while codeButtons.count < blocks.count {
             let button = CodeCopyButton()
+            button.isHidden = true
             addSubview(button)
             codeButtons.append(button)
         }
@@ -103,17 +141,20 @@ final class SelectableTextView: NSTextView {
     }
 }
 
-/// Copies one code block. A fixed-size icon; after a click it shows a checkmark for a moment.
+/// Copies one code block: a fixed-size icon with hover and pressed backgrounds and a
+/// pointing-hand cursor. After a click it shows a checkmark for a moment.
 final class CodeCopyButton: NSButton {
     static let size: CGFloat = 24
     var code = ""
     var pasteboard: NSPasteboard = .general
+    private var isHovered = false { didSet { needsDisplay = true } }
 
     init() {
         super.init(frame: .zero)
         isBordered = false
-        bezelStyle = .accessoryBarAction
         imagePosition = .imageOnly
+        wantsLayer = true
+        layer?.cornerRadius = 6
         showIcon("doc.on.doc")
         contentTintColor = .secondaryLabelColor
         toolTip = "Copy code"
@@ -125,7 +166,26 @@ final class CodeCopyButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
+    override var isHighlighted: Bool { didSet { needsDisplay = true } }
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        let alpha: CGFloat = isHighlighted ? 0.16 : isHovered ? 0.09 : 0
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+    override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 
     @objc private func copyCode() {
         pasteboard.clearContents()
