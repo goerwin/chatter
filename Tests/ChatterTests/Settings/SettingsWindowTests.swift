@@ -80,6 +80,25 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(Shortcut(key: "\u{F701}", modifiers: [.command, .shift]).symbols, "⇧⌘↓")
     }
 
+    func testRecordingAShortcutInSettingsSavesIt() async throws {
+        let store = SettingsStore(fileURL: file)
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 600, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ShortcutsSettingsView(settings: store))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        await settle(window)
+        let nextChat = try XCTUnwrap(window.contentView?.firstDescendant { $0.accessibilityLabel() == "Shortcut ⌥L" }, "Next Chat's shortcut")
+
+        nextChat.mouseDown(with: NSEvent())
+        await pressKey("j", code: 38, modifiers: .option, in: window)
+        await settle(window)
+
+        XCTAssertEqual(try fileJSON()["shortcuts"] as? [String: String], ["Chat: Next Chat": "alt+j"])
+        XCTAssertEqual(nextChat.accessibilityLabel(), "Shortcut ⌥J")
+    }
+
     func testTheRecorderGetsCommandShortcutsBeforeTheMenus() async throws {
         var recorded: Shortcut?
         let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 200, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
