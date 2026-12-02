@@ -35,6 +35,26 @@ final class ConversationViewTests: XCTestCase {
         XCTAssertTrue(texts.contains { $0.contains("Section 40") && !$0.contains("**") }, "\(texts)")
     }
 
+    func testAStreamingReplyNeverGetsShorterWhileUnfinishedMarkdownComesIn() async throws {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        try await type("Hi", andSendIn: window)
+        await waitUntil { provider.requests.count == 1 }
+
+        // A lone "1." or an opening code fence renders shorter than the text before it.
+        let markdown = "Intro text for the reply.\n\n## Heading\n\n1. First item\n2. Second item\n\n```swift\nlet value = 42\n```\n\nThe end."
+        var heights: [CGFloat] = []
+        for end in 1...markdown.count {
+            provider.update(String(markdown.prefix(end)))
+            await settle(window, seconds: 0.02)
+            let reply = descendants(of: NSTextView.self, in: window.contentView!).first { $0.string.hasPrefix("Intro") }
+            if let reply { heights.append(reply.frame.height) }
+        }
+        XCTAssertEqual(heights, heights.sorted(), "The reply must not lose lines and get them back while it streams")
+    }
+
     func testReturnQueuesWhileReplyingAndSendNowInterrupts() async throws {
         let provider = ScriptedProvider()
         let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)

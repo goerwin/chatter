@@ -46,7 +46,10 @@ struct MessageView: View {
         case .assistant:
             VStack(alignment: .leading, spacing: 10) {
                 if !message.content.isEmpty {
-                    MarkdownText(source: message.content, focusedCodeBlock: focusedCodeBlock, codeActivation: focusedCodeBlock == nil ? nil : activation)
+                    MarkdownText(
+                        source: message.content, focusedCodeBlock: focusedCodeBlock,
+                        codeActivation: focusedCodeBlock == nil ? nil : activation, keepsHeight: message.status == .generating
+                    )
                 }
                 status
             }

@@ -9,6 +9,8 @@ struct MarkdownText: NSViewRepresentable {
     var focusedCodeBlock: Int?
     /// Changes when the keyboard presses the focused code block's copy button.
     var codeActivation: UUID?
+    /// Keeps the text from getting shorter, for a reply that's still streaming in.
+    var keepsHeight = false
 
     func makeNSView(context: Context) -> SelectableTextView {
         let view = SelectableTextView(style: style)
@@ -21,7 +23,9 @@ struct MarkdownText: NSViewRepresentable {
         view.useAccent(context.environment.accent)
         view.focusedCodeBlock = focusedCodeBlock
         view.pressFocusedCodeButton(codeActivation)
-        if view.update(source) { view.invalidateIntrinsicContentSize() }
+        let heightChanged = view.keepsHeight != keepsHeight
+        view.keepsHeight = keepsHeight
+        if view.update(source) || heightChanged { view.invalidateIntrinsicContentSize() }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: SelectableTextView, context: Context) -> CGSize? {

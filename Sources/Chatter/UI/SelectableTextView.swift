@@ -173,9 +173,28 @@ final class SelectableTextView: NSTextView {
     /// width many times while it lays out, and re-measuring would redo all the text layout.
     private var measurements: [CGFloat: NSSize] = [:]
 
+    /// While true, the measured height never shrinks for a width. Unfinished Markdown in a
+    /// streaming reply can render shorter for a moment (a lone `1.` or an opening code fence),
+    /// which would make the text jump.
+    var keepsHeight = false {
+        didSet {
+            guard keepsHeight != oldValue else { return }
+            tallest.removeAll()
+            measurements.removeAll()
+        }
+    }
+
+    /// The tallest height measured for each width while `keepsHeight` is on.
+    private var tallest: [CGFloat: CGFloat] = [:]
+
     func measuredSize(width: CGFloat) -> NSSize {
         if let cached = measurements[width] { return cached }
-        let size = measure(width: width)
+        var size = measure(width: width)
+        if keepsHeight {
+            size.height = max(size.height, tallest[width] ?? 0)
+            if tallest.count > 8 { tallest.removeAll() }
+            tallest[width] = size.height
+        }
         if measurements.count > 8 { measurements.removeAll() }
         measurements[width] = size
         return size
