@@ -1,7 +1,7 @@
 # Branding assets
 
 `Resources/ChatterIcon.svg` is the single source of truth for the app and README
-icons. It contains the blue floating panel artwork and its star.
+icons. It shows speed lines flying into a speech bubble in the accent color.
 
 ## Regenerate
 
