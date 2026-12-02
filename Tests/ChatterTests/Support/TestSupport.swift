@@ -40,6 +40,35 @@ final class InMemoryChatStorage: ChatStorage {
         self.chats = chats
         saveCount += 1
     }
+
+    /// Attached files' text, by attachment.
+    var attachments: [Attachment.ID: String] = [:]
+
+    func addAttachment(_ file: URL) throws -> Attachment {
+        let attachment = Attachment(name: file.lastPathComponent)
+        attachments[attachment.id] = try Attachment.text(of: Data(contentsOf: file), name: attachment.name)
+        return attachment
+    }
+
+    func text(of attachment: Attachment) throws -> String {
+        guard let text = attachments[attachment.id] else { throw AttachmentError.missing(attachment.name) }
+        return text
+    }
+
+    func fileURL(of attachment: Attachment) -> URL? { nil }
+
+    func removeAttachments(except keep: Set<Attachment.ID>) {
+        attachments = attachments.filter { keep.contains($0.key) }
+    }
+}
+
+/// Writes a file to a new temporary folder, like one you'd pick to attach.
+func temporaryFile(_ name: String, contents: Data) throws -> URL {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appending(path: name)
+    try contents.write(to: url)
+    return url
 }
 
 @MainActor

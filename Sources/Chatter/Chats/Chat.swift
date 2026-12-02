@@ -7,6 +7,8 @@ struct Chat: Codable, Equatable, Identifiable, Sendable {
     var messages: [ChatMessage]
     /// The unsent text in this chat's message box, kept when you switch chats or quit.
     var draft = ""
+    /// Files attached in this chat's message box, not sent yet. Nil when there are none.
+    var draftAttachments: [Attachment]?
     /// A name you gave the chat. Nil: the first line of its first message.
     var name: String?
     /// The chat's model and effort. Nil: the one you used last.
@@ -22,12 +24,15 @@ struct Chat: Codable, Equatable, Identifiable, Sendable {
         messages = []
     }
 
-    /// What the sidebar shows: your name for the chat, or the first line of its first message.
+    /// What the sidebar shows: your name for the chat, or the first line of its first message
+    /// (its first file's name, if it has no text).
     var title: String {
         if let name { return name }
-        let firstLine = messages.first { $0.role == .user }?.content
+        let first = messages.first { $0.role == .user }
+        let firstLine = first?.content
             .split(whereSeparator: \.isNewline)
             .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        return firstLine.map { String($0.trimmingCharacters(in: .whitespaces).prefix(80)) } ?? "New Chat"
+        return firstLine.map { String($0.trimmingCharacters(in: .whitespaces).prefix(80)) }
+            ?? first?.attachments?.first?.name ?? "New Chat"
     }
 }

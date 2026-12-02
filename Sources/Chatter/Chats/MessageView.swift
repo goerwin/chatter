@@ -14,6 +14,8 @@ struct MessageView: View {
     let onRetry: (() -> Void)?
     /// Opens Settings › Models, for errors that are fixed there.
     var onOpenSettings: (() -> Void)?
+    /// Where an attached file's kept copy is, to show it in Finder.
+    var fileURL: (Attachment) -> URL? = { _ in nil }
     @State private var isHovered = false
     @Environment(\.pasteboard) private var pasteboard
 
@@ -36,7 +38,10 @@ struct MessageView: View {
     private var content: some View {
         switch message.role {
         case .user:
-            userBubble
+            if let attachments = message.attachments {
+                ForEach(attachments) { AttachmentChip(attachment: $0, fileURL: fileURL($0)) }
+            }
+            if !message.content.isEmpty { userBubble }
             // A message left without a reply, for example after quitting mid-reply.
             if let onRetry {
                 Button("Get reply", systemImage: "arrow.clockwise", action: onRetry)

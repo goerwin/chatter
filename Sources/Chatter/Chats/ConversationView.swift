@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Content column width, so long lines stay easy to read on wide windows.
@@ -100,7 +101,8 @@ private struct MessageList: View {
                         focusedAction: isFocused ? keyboardAction.flatMap { MessageAction.all(for: message)[safe: $0] } : nil,
                         activation: isFocused ? activation : nil,
                         onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil,
-                        onOpenSettings: onOpenSettings
+                        onOpenSettings: onOpenSettings,
+                        fileURL: model.fileURL(of:)
                     )
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[message.id] = $0 }
                 }
@@ -203,6 +205,23 @@ private struct Composer: View {
             ForEach(model.queuedMessages) { message in
                 QueuedMessageRow(text: message.content) { model.removeQueued(message.id) }
             }
+            if !model.draftAttachments.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(model.draftAttachments) { attachment in
+                            AttachmentChip(attachment: attachment, fileURL: model.fileURL(of: attachment)) {
+                                model.removeDraftAttachment(attachment.id)
+                            }
+                        }
+                    }
+                }
+                .scrollIndicators(.never)
+            }
+            if let error = model.attachmentError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
             ComposerInput(text: $model.draft, focusRequest: model.selectedChatID, onFocusChange: { isTyping = $0 }, onSubmit: { model.send() })
                 .overlay(alignment: .topLeading) {
                     if model.draft.isEmpty {
@@ -216,6 +235,11 @@ private struct Composer: View {
                     }
                 }
             HStack(spacing: 4) {
+                Button("Attach Files", systemImage: "plus", action: chooseFiles)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(IconButtonStyle(size: 24, cornerRadius: 7))
+                    .font(.system(size: 13, weight: .medium))
+                    .help("Attach text files")
                 ModelPicker(models: models, selection: $model.selection, onManage: onManageModels)
                 if let entry = model.selection.entry(in: models), entry.source.supportsEffort {
                     EffortPicker(entry: entry, selection: $model.selection)
@@ -237,9 +261,25 @@ private struct Composer: View {
             RoundedRectangle(cornerRadius: 21).stroke(.tint.opacity(isTyping ? 0.3 : 0), lineWidth: 3).blur(radius: 3)
         }
         .animation(.easeOut(duration: 0.15), value: isTyping)
+        .dropDestination(for: URL.self) { files, _ in
+            model.attach(files.filter(\.isFileURL))
+            return true
+        }
         .frame(maxWidth: readableWidth)
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
+    }
+
+    private func chooseFiles() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Attach"
+        panel.message = "Choose text files to send with your message."
+        guard let window = NSApp.keyWindow else { return }
+        panel.beginSheetModal(for: window) { response in
+            if response == .OK { model.attach(panel.urls) }
+        }
     }
 
     @ViewBuilder

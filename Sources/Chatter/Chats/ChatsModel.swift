@@ -23,6 +23,17 @@ final class ChatsModel {
     }
     private var drafts: [Chat.ID: String] = [:]
     private var newChatDraft = ""
+    /// The files attached in the selected chat's message box, kept per chat like `draft`.
+    private(set) var draftAttachments: [Attachment] {
+        get { selectedChatID.flatMap { attachmentDrafts[$0] } ?? (selectedChat == nil ? newChatAttachments : []) }
+        set {
+            if let selectedChatID, selectedChat != nil { attachmentDrafts[selectedChatID] = newValue } else { newChatAttachments = newValue }
+        }
+    }
+    private var attachmentDrafts: [Chat.ID: [Attachment]] = [:]
+    private var newChatAttachments: [Attachment] = []
+    /// Why the last files you attached couldn't be added.
+    private(set) var attachmentError: String?
     private(set) var generatingChatID: Chat.ID?
     private(set) var storageError: String?
 
@@ -73,6 +84,8 @@ final class ChatsModel {
                 }
                 .sorted { $0.updatedAt > $1.updatedAt }
             drafts = Dictionary(uniqueKeysWithValues: chats.filter { !$0.draft.isEmpty }.map { ($0.id, $0.draft) })
+            attachmentDrafts = chats.reduce(into: [:]) { $0[$1.id] = $1.draftAttachments }
+            removeUnusedAttachments()
         } catch {
             canSave = false
             storageError = "Chats couldn't be loaded. New messages won't be saved. \(error.localizedDescription)"
@@ -104,7 +117,34 @@ final class ChatsModel {
     }
 
     var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draftAttachments.isEmpty
+    }
+
+    /// Adds text files to the message box. Files that aren't text, or are too big, are
+    /// left out, and `attachmentError` says why.
+    func attach(_ files: [URL]) {
+        var errors: [String] = []
+        for file in files {
+            do {
+                draftAttachments.append(try storage.addAttachment(file))
+            } catch {
+                errors.append(error.localizedDescription)
+            }
+        }
+        attachmentError = errors.isEmpty ? nil : errors.joined(separator: "\n")
+        save()
+    }
+
+    /// The file's kept copy, to show in Finder.
+    func fileURL(of attachment: Attachment) -> URL? {
+        storage.fileURL(of: attachment)
+    }
+
+    func removeDraftAttachment(_ id: Attachment.ID) {
+        draftAttachments.removeAll { $0.id == id }
+        attachmentError = nil
+        save()
+        removeUnusedAttachments()
     }
 
     /// Messages in the selected chat waiting for the current reply to finish.
@@ -145,7 +185,10 @@ final class ChatsModel {
     func send(interrupting: Bool = false) {
         guard canSend else { return }
         let text = draft
+        let attachments = draftAttachments
         draft = ""
+        draftAttachments = []
+        attachmentError = nil
         let id: Chat.ID
         if let selectedChatID, chats.contains(where: { $0.id == selectedChatID }) {
             id = selectedChatID
@@ -153,7 +196,7 @@ final class ChatsModel {
             id = makeChat()
             selectedChatID = id
         }
-        send(text, to: id, interrupting: interrupting)
+        send(text, attachments: attachments, to: id, interrupting: interrupting)
     }
 
     /// A message from another app (`Chatter send`): opens the chat it names, or a new one,
@@ -170,6 +213,8 @@ final class ChatsModel {
                     chat.instructions = request.instructions
                     chat.model = selection(for: request)
                 }
+                save()
+                removeUnusedAttachments()
             } else if request.model != nil {
                 update(id) { $0.model = selection(for: request, current: $0.model) }
             }
@@ -202,8 +247,8 @@ final class ChatsModel {
         return chat.id
     }
 
-    private func send(_ text: String, to id: Chat.ID, interrupting: Bool) {
-        let message = ChatMessage(role: .user, content: text, status: .queued)
+    private func send(_ text: String, attachments: [Attachment] = [], to id: Chat.ID, interrupting: Bool) {
+        let message = ChatMessage(role: .user, content: text, attachments: attachments, status: .queued)
         queueOrder.append(message.id)
         update(id) { $0.messages.append(message) }
         if isGenerating, interrupting {
@@ -223,6 +268,7 @@ final class ChatsModel {
         chats[index].messages.removeAll { $0.id == messageID }
         queueOrder.removeAll { $0 == messageID }
         save()
+        removeUnusedAttachments()
     }
 
     func retry() {
@@ -254,9 +300,30 @@ final class ChatsModel {
         if wasGenerating { stopGeneration() }
         chats.removeAll { $0.id == id }
         drafts[id] = nil
+        attachmentDrafts[id] = nil
         if selectedChatID == id { selectedChatID = nil }
         save()
+        removeUnusedAttachments()
         if wasGenerating { sendNextQueued() }
+    }
+
+    /// Deletes the files of deleted chats and messages. Nothing, if chats couldn't be loaded,
+    /// since their files may still be in use.
+    private func removeUnusedAttachments() {
+        guard canSave else { return }
+        let used = chats.flatMap { $0.messages.flatMap { $0.attachments ?? [] } }
+            + attachmentDrafts.values.joined() + newChatAttachments
+        storage.removeAttachments(except: Set(used.map(\.id)))
+    }
+
+    /// A message as the model reads it: its files' text, then what you wrote.
+    private func withFiles(_ message: ChatMessage) -> ChatMessage {
+        guard let attachments = message.attachments else { return message }
+        var message = message
+        message.content = Attachment.messageText(message.content, files: attachments.map { attachment in
+            (attachment.name, Result { try storage.text(of: attachment) })
+        })
+        return message
     }
 
     private func stopGeneration() {
@@ -293,7 +360,7 @@ final class ChatsModel {
 
     private func generateReply(in id: Chat.ID) {
         guard let chat = chats.first(where: { $0.id == id }) else { return }
-        let context = ChatMessage.context(chat.messages)
+        let context = ChatMessage.context(chat.messages.map(withFiles))
         // The chat's own model, even if another chat is selected by the time it answers.
         let provider = makeProvider(modelSelection(of: chat), chat.instructions)
         let reply = ChatMessage(role: .assistant, content: "", status: .generating)
@@ -360,6 +427,7 @@ final class ChatsModel {
             try storage.save(chats.map { chat in
                 var chat = chat
                 chat.draft = drafts[chat.id] ?? ""
+                chat.draftAttachments = attachmentDrafts[chat.id].flatMap { $0.isEmpty ? nil : $0 }
                 return chat
             })
             storageError = nil

@@ -8,6 +8,8 @@ struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     let role: Role
     var content: String
+    /// Text files sent with the message. Nil when there are none.
+    var attachments: [Attachment]?
     var status: Status
     var error: String?
     /// Where `error` can be fixed, if it's somewhere in the app.
@@ -18,10 +20,11 @@ struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
         case modelSettings
     }
 
-    init(role: Role, content: String, status: Status = .complete) {
+    init(role: Role, content: String, attachments: [Attachment] = [], status: Status = .complete) {
         id = UUID()
         self.role = role
         self.content = content
+        self.attachments = attachments.isEmpty ? nil : attachments
         self.status = status
     }
 
