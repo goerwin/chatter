@@ -12,6 +12,17 @@ enum ModelCatalog {
     /// any exact model ID can be added too.
     static let claudeCodeAliases = [Item(id: "opus", name: "Opus"), Item(id: "sonnet", name: "Sonnet"), Item(id: "haiku", name: "Haiku")]
 
+    /// The models your Codex login can use, as Codex lists them.
+    static func codexModels(executableURL: URL? = nil) async throws -> [Item] {
+        let server = try await CodexProvider.start(executableURL: executableURL)
+        defer { server.close() }
+        let list = try await server.request("model/list")
+        return (list["data"] as? [[String: Any]] ?? []).compactMap { model in
+            guard let id = model["id"] as? String else { return nil }
+            return Item(id: id, name: model["displayName"] as? String ?? id)
+        }
+    }
+
     /// The models an account can use, as its `/v1/models` lists them.
     static func models(for account: Account, key: String?, session: URLSession = .shared) async throws -> [Item] {
         var request = APIRequest.make(account, path: "v1/models", key: key)

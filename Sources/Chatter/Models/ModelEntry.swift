@@ -21,6 +21,7 @@ struct ModelEntry: Equatable, Hashable, Sendable {
     var preparationMessage: String {
         switch source {
         case .claudeCode: "Asking Claude Code…"
+        case .codex: "Asking Codex…"
         case .appleIntelligence: "Thinking with Apple Intelligence…"
         // Local servers load the model on its first message, which can take a while.
         case .account(let account): account.kind == .openaiCompatible ? "Loading \(id)…" : "Thinking…"

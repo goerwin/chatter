@@ -4,11 +4,6 @@ import Foundation
 /// in to there. It runs without tools, plugins or saved sessions, like a plain chat.
 @MainActor
 final class ClaudeCodeProvider: AIProvider {
-    private static let systemPrompt = """
-    You are a helpful assistant in Chatter, a chat app. Use Markdown when it helps. \
-    When earlier messages are included, they are this chat so far: continue it and reply to the last message.
-    """
-
     private let model: String
     private let effort: Effort?
     private let instructions: String?
@@ -23,10 +18,7 @@ final class ClaudeCodeProvider: AIProvider {
 
     /// Where Claude Code is installed, if it is.
     static var installedExecutable: URL? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", "\(home)/.claude/local/claude"]
-            .map { URL(fileURLWithPath: $0) }
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+        CommandLineTool.find("claude", alsoIn: [FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/local").path])
     }
 
     func generate(messages: [ChatMessage], onUpdate: @MainActor (String) -> Void) async throws {
@@ -39,19 +31,17 @@ final class ClaudeCodeProvider: AIProvider {
         process.arguments = [
             "-p", "--model", model,
             "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--tools", "",
-            "--no-session-persistence", "--system-prompt", [Self.systemPrompt, instructions].compactMap { $0 }.joined(separator: "\n\n"),
+            "--no-session-persistence", "--system-prompt", TranscriptPrompt.system(with: instructions),
             "--output-format", "stream-json", "--include-partial-messages", "--verbose",
         ] + (effort.map { ["--effort", $0.rawValue] } ?? [])
-        var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = ["/opt/homebrew/bin", "/usr/local/bin", environment["PATH"] ?? "/usr/bin:/bin"].joined(separator: ":")
-        process.environment = environment
+        process.environment = CommandLineTool.environment
         let input = Pipe(), output = Pipe(), errors = Pipe()
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors
         try process.run()
         // The prompt goes through standard input, so long chats aren't limited by argument size.
-        try input.fileHandleForWriting.write(contentsOf: Data(Self.prompt(for: messages).utf8))
+        try input.fileHandleForWriting.write(contentsOf: Data(TranscriptPrompt.text(for: messages).utf8))
         try input.fileHandleForWriting.close()
 
         var reader = AnthropicStreamReader()
@@ -86,15 +76,6 @@ final class ClaudeCodeProvider: AIProvider {
             let detail = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             throw ChatGenerationError.failed(Self.message(forFailure: detail))
         }
-    }
-
-    /// The chat as one prompt: Claude Code takes a single message, so earlier turns come first.
-    static func prompt(for messages: [ChatMessage]) -> String {
-        let messages = ChatMessage.context(messages)
-        guard let last = messages.last else { return "" }
-        let history = messages.dropLast().map { "<\($0.role.rawValue)>\n\($0.content)\n</\($0.role.rawValue)>" }
-        guard !history.isEmpty else { return last.content }
-        return "<earlier_messages>\n\(history.joined(separator: "\n"))\n</earlier_messages>\n\n\(last.content)"
     }
 
     private static func message(forFailure detail: String) -> String {

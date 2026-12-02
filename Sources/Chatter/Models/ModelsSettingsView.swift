@@ -68,6 +68,7 @@ struct ModelsSettingsView: View {
     static func icon(for source: ModelSource) -> String {
         switch source {
         case .claudeCode: "terminal"
+        case .codex: "chevron.left.forwardslash.chevron.right"
         case .appleIntelligence: "apple.intelligence"
         case .account(let account):
             switch account.kind {
@@ -145,6 +146,7 @@ private struct SourceModelsView: View {
     private var status: String {
         switch source {
         case .claudeCode: ClaudeCodeProvider.installedExecutable.map { "Installed at \($0.path)" } ?? "Not installed"
+        case .codex: CodexProvider.installedExecutable.map { "Installed at \($0.path)" } ?? "Not installed"
         default: FoundationModelsProvider.unavailableReason ?? "Ready"
         }
     }
@@ -152,11 +154,13 @@ private struct SourceModelsView: View {
     private var footer: String {
         switch source {
         case .claudeCode: "Uses the account you're signed in to in Claude Code. To sign in, run claude in Terminal, then /login. These names always mean the latest version; add an exact ID for a fixed one."
+        case .codex: "Uses the ChatGPT account you're signed in to in Codex, including free plans. To sign in, run codex in Terminal, then choose Sign in with ChatGPT."
         default: "Runs on this Mac, private and offline."
         }
     }
 
     private var idExample: String {
+        if source == .codex { return "gpt-5.6-luna" }
         guard case .account(let account) = source else { return "claude-opus-5-5" }
         return switch account.kind {
         case .anthropic: "claude-opus-5-5"
@@ -176,6 +180,15 @@ private struct SourceModelsView: View {
         switch source {
         case .claudeCode:
             catalog = ModelCatalog.claudeCodeAliases
+        case .codex:
+            isLoading = true
+            defer { isLoading = false }
+            do {
+                catalog = try await ModelCatalog.codexModels()
+            } catch {
+                catalog = []
+                message = error.localizedDescription
+            }
         case .appleIntelligence:
             catalog = [ModelCatalog.Item(id: "default", name: "Apple Intelligence")]
         case .account(let account):

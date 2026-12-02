@@ -24,6 +24,7 @@ enum ModelRouter {
             let instructions = ChatInstructions.compose(custom: instructions(), chat: chatInstructions)
             return switch entry.source {
             case .claudeCode: ClaudeCodeProvider(model: entry.id, effort: effort, instructions: instructions)
+            case .codex: CodexProvider(model: entry.id, effort: effort, instructions: instructions)
             case .appleIntelligence: FoundationModelsProvider(instructions: instructions)
             case .account(let account):
                 switch account.kind {

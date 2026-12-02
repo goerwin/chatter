@@ -74,7 +74,7 @@ extension Config {
         Setting(
             key: "models", defaultValue: "none",
             values: #"`[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]`"#,
-            summary: "The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `appleIntelligence` or an account's `id`; `name` and `effort` (`low` to `max`; Claude Code, Anthropic and OpenAI) are optional."
+            summary: "The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `codex`, `appleIntelligence` or an account's `id`; `name` and `effort` (`low` to `max`; Claude Code, Codex, Anthropic and OpenAI) are optional."
         ) { value, config throws(ConfigError) in
             guard let list = value as? [Any] else {
                 throw ConfigError(message: "\"models\" must be a list, like [{ \"source\": \"claudeCode\", \"id\": \"opus\" }].")
