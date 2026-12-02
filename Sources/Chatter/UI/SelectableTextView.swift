@@ -4,7 +4,7 @@ final class SelectableTextView: NSTextView {
     /// Where the code blocks' copy buttons write.
     var pasteboard: NSPasteboard = .general
     private var codeButtons: [CodeCopyButton] = []
-    private let readingStyle: ReadingTextStyle
+    private var readingStyle: ReadingTextStyle
     private var sourceText: String?
 
     init(style: ReadingTextStyle) {
@@ -29,6 +29,20 @@ final class SelectableTextView: NSTextView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// Shows the text in `style`, like after a zoom. Returns false when it's the one shown already.
+    @discardableResult
+    func setStyle(_ style: ReadingTextStyle) -> Bool {
+        guard style != readingStyle else { return false }
+        readingStyle = style
+        font = style.font
+        defaultParagraphStyle = style.paragraphStyle
+        if let text = sourceText {
+            sourceText = nil
+            update(text)
+        }
+        return true
+    }
 
     /// Renders `text` as Markdown. Returns false when it's what's shown already.
     @discardableResult

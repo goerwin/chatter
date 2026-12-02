@@ -199,6 +199,7 @@ private struct Composer: View {
     let onManageModels: () -> Void
     /// You're typing in the composer: its border shows the accent.
     @State private var isTyping = false
+    @Environment(\.readingStyle) private var readingStyle
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -226,7 +227,7 @@ private struct Composer: View {
                 .overlay(alignment: .topLeading) {
                     if model.draft.isEmpty {
                         Text("Ask anything")
-                            .font(.system(size: ReadingTextStyle.body.fontSize))
+                            .font(.system(size: readingStyle.fontSize))
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 6)

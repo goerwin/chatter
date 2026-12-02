@@ -1,12 +1,12 @@
 /// A menu command with a shortcut the config file can change. This is the only list of
 /// them, so the menus, the config's checks and the README's table (`make docs`) agree.
 enum Command: CaseIterable, Hashable, Sendable {
-    case newChat, previousChat, nextChat, sendNow, toggleSidebar
+    case newChat, previousChat, nextChat, sendNow, toggleSidebar, zoomIn, zoomOut, actualSize
     /// Opens the chat at this place in the sidebar, 1 to 9.
     case openChat(Int)
 
     static let allCases: [Command] = [.newChat, .previousChat, .nextChat] + (1...9).map(Command.openChat)
-        + [.sendNow, .toggleSidebar]
+        + [.sendNow, .toggleSidebar, .zoomIn, .zoomOut, .actualSize]
 
     /// The name the config file uses: "Menu: Item".
     var title: String { "\(menu): \(name)" }
@@ -15,7 +15,7 @@ enum Command: CaseIterable, Hashable, Sendable {
         switch self {
         case .newChat: "File"
         case .previousChat, .nextChat, .openChat, .sendNow: "Chat"
-        case .toggleSidebar: "View"
+        case .toggleSidebar, .zoomIn, .zoomOut, .actualSize: "View"
         }
     }
 
@@ -27,6 +27,9 @@ enum Command: CaseIterable, Hashable, Sendable {
         case .openChat(let place): "Chat \(place)"
         case .sendNow: "Send Now"
         case .toggleSidebar: "Toggle Sidebar"
+        case .zoomIn: "Zoom In"
+        case .zoomOut: "Zoom Out"
+        case .actualSize: "Actual Size"
         }
     }
 
@@ -38,6 +41,9 @@ enum Command: CaseIterable, Hashable, Sendable {
         case .openChat(let place): place == 1 ? "Opens the first chat in the sidebar." : "Opens chat \(place) in the sidebar."
         case .sendNow: "Stops the reply being written and sends your message right away."
         case .toggleSidebar: "Shows or hides the chat list."
+        case .zoomIn: "Makes the messages' text bigger, on this Mac."
+        case .zoomOut: "Makes the messages' text smaller, on this Mac."
+        case .actualSize: "Puts the messages' text back to its normal size."
         }
     }
 
@@ -49,6 +55,9 @@ enum Command: CaseIterable, Hashable, Sendable {
         case .openChat(let place): Shortcut(key: String(place), modifiers: [.command])
         case .sendNow: Shortcut(key: "\r", modifiers: [.command])
         case .toggleSidebar: Shortcut(key: "b", modifiers: [.command])
+        case .zoomIn: Shortcut(key: "=", modifiers: [.command])
+        case .zoomOut: Shortcut(key: "-", modifiers: [.command])
+        case .actualSize: Shortcut(key: "0", modifiers: [.command])
         }
     }
 

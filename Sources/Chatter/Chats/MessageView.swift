@@ -18,6 +18,7 @@ struct MessageView: View {
     var fileURL: (Attachment) -> URL? = { _ in nil }
     @State private var isHovered = false
     @Environment(\.pasteboard) private var pasteboard
+    @Environment(\.readingStyle) private var readingStyle
 
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
@@ -67,8 +68,8 @@ struct MessageView: View {
 
     private var userBubble: some View {
         Text(ResponseMarkdown.linkedPlainText(message.content))
-            .font(.system(size: ReadingTextStyle.body.fontSize))
-            .lineSpacing(ReadingTextStyle.body.lineSpacing)
+            .font(.system(size: readingStyle.fontSize))
+            .lineSpacing(readingStyle.lineSpacing)
             .textSelection(.enabled)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

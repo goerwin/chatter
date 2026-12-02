@@ -52,6 +52,7 @@ struct ChatsView: View {
             }
         }
         .navigationTitle(model.selectedChat?.title ?? "New Chat")
+        .environment(\.readingStyle, .body(size: settings.machine.textSize))
         // The system's sidebar button (removed on the sidebar) slides it; this one is
         // instant, like ⌘B.
         .toolbar {

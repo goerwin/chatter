@@ -21,7 +21,6 @@ struct ComposerInput: NSViewRepresentable {
         guard let window, let view = window.contentView?.firstDescendant(where: { $0.identifier == identifier }) else { return }
         window.makeFirstResponder(view)
     }
-    private static let style = ReadingTextStyle.body
     private static let inset = NSSize(width: 4, height: 6)
 
     func makeCoordinator() -> Coordinator { Coordinator(input: self) }
@@ -34,8 +33,6 @@ struct ComposerInput: NSViewRepresentable {
         view.isVerticallyResizable = true
         view.isHorizontallyResizable = false
         view.drawsBackground = false
-        view.font = Self.style.font
-        view.defaultParagraphStyle = Self.style.paragraphStyle
         view.textColor = .labelColor
         view.textContainerInset = Self.inset
         view.textContainer?.lineFragmentPadding = 0
@@ -60,6 +57,16 @@ struct ComposerInput: NSViewRepresentable {
         guard let view = scroll.documentView as? InputTextView else { return }
         view.onSubmit = onSubmit
         view.onFocusChange = onFocusChange
+        let style = context.environment.readingStyle
+        if view.font != style.font {
+            view.font = style.font
+            view.defaultParagraphStyle = style.paragraphStyle
+            view.typingAttributes = [.font: style.font, .paragraphStyle: style.paragraphStyle, .foregroundColor: NSColor.labelColor]
+            if let storage = view.textStorage {
+                storage.addAttributes([.font: style.font, .paragraphStyle: style.paragraphStyle], range: NSRange(location: 0, length: storage.length))
+            }
+            scroll.needsLayout = true
+        }
         // The cursor and selected text use the accent color.
         let accent = context.environment.accent ?? .controlAccentColor
         if view.insertionPointColor != accent {
@@ -80,12 +87,13 @@ struct ComposerInput: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
         guard let width = proposal.width else { return nil }
         let measurer = context.coordinator.measurer
+        let style = context.environment.readingStyle
         measurer.storage.setAttributedString(NSAttributedString(string: text, attributes: [
-            .font: Self.style.font, .paragraphStyle: Self.style.paragraphStyle,
+            .font: style.font, .paragraphStyle: style.paragraphStyle,
         ]))
         measurer.container.containerSize = NSSize(width: max(1, width - Self.inset.width * 2), height: .greatestFiniteMagnitude)
         measurer.layout.ensureLayout(for: measurer.container)
-        let lineHeight = Self.style.lineHeight(using: measurer.layout)
+        let lineHeight = style.lineHeight(using: measurer.layout)
         let used = measurer.layout.usedRect(for: measurer.container).maxY
         let textHeight = max(used, measurer.layout.extraLineFragmentRect.maxY, lineHeight * CGFloat(minimumLines))
         let height = min(textHeight, lineHeight * CGFloat(maximumLines))

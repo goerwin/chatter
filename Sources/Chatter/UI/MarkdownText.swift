@@ -4,7 +4,6 @@ import SwiftUI
 /// Selectable, wrapping text that renders Markdown.
 struct MarkdownText: NSViewRepresentable {
     let source: String
-    var style = ReadingTextStyle.body
     /// The code block whose copy button has keyboard focus.
     var focusedCodeBlock: Int?
     /// Changes when the keyboard presses the focused code block's copy button.
@@ -13,7 +12,7 @@ struct MarkdownText: NSViewRepresentable {
     var keepsHeight = false
 
     func makeNSView(context: Context) -> SelectableTextView {
-        let view = SelectableTextView(style: style)
+        let view = SelectableTextView(style: context.environment.readingStyle)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
     }
@@ -25,7 +24,8 @@ struct MarkdownText: NSViewRepresentable {
         view.pressFocusedCodeButton(codeActivation)
         let heightChanged = view.keepsHeight != keepsHeight
         view.keepsHeight = keepsHeight
-        if view.update(source) || heightChanged { view.invalidateIntrinsicContentSize() }
+        let styleChanged = view.setStyle(context.environment.readingStyle)
+        if view.update(source) || heightChanged || styleChanged { view.invalidateIntrinsicContentSize() }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: SelectableTextView, context: Context) -> CGSize? {

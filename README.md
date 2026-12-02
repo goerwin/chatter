@@ -66,6 +66,9 @@ Change these in Settings > Shortcuts, or with the `shortcuts` setting by the com
 | Chat: Chat 9 | `cmd+9` | Opens chat 9 in the sidebar. |
 | Chat: Send Now | `cmd+enter` | Stops the reply being written and sends your message right away. |
 | View: Toggle Sidebar | `cmd+b` | Shows or hides the chat list. |
+| View: Zoom In | `cmd+=` | Makes the messages' text bigger, on this Mac. |
+| View: Zoom Out | `cmd+-` | Makes the messages' text smaller, on this Mac. |
+| View: Actual Size | `cmd+0` | Puts the messages' text back to its normal size. |
 <!-- shortcuts:end -->
 
 ## Command line

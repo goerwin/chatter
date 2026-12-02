@@ -75,6 +75,17 @@ struct ChatterApp: App {
             CommandGroup(before: .sidebar) {
                 Button(Command.toggleSidebar.name) { ChatsView.toggle($sidebar) }
                 .keyboardShortcut(settings.config.keyboardShortcut(for: .toggleSidebar))
+                Divider()
+                Button(Command.zoomIn.name) { settings.machine.zoom(bigger: true) }
+                    .keyboardShortcut(settings.config.keyboardShortcut(for: .zoomIn))
+                    .disabled(!settings.machine.canZoomIn)
+                Button(Command.zoomOut.name) { settings.machine.zoom(bigger: false) }
+                    .keyboardShortcut(settings.config.keyboardShortcut(for: .zoomOut))
+                    .disabled(!settings.machine.canZoomOut)
+                Button(Command.actualSize.name) { settings.machine.resetZoom() }
+                    .keyboardShortcut(settings.config.keyboardShortcut(for: .actualSize))
+                    .disabled(settings.machine.textSize == ReadingTextStyle.defaultSize)
+                Divider()
             }
             CommandMenu("Chat") {
                 Button(Command.previousChat.name) { chats.selectChat(offset: -1) }

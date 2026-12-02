@@ -2,24 +2,47 @@ import Foundation
 import Observation
 
 /// Settings that belong to this Mac only and never go in the settings file, so the file can be
-/// the same on every Mac: which sources are off here, and each account's base URL.
+/// the same on every Mac: which sources are off here, each account's base URL, and the text size.
 /// API keys are per Mac too, in the Keychain.
 @MainActor
 @Observable
 final class MachineSettings {
     private static let offKey = "sourcesOff"
     private static let baseURLsKey = "accountBaseURLs"
+    private static let textSizeKey = "textSize"
+    /// The sizes View › Zoom In and Zoom Out step through, in points.
+    static let textSizes: [CGFloat] = [11, 12, 13, 14, 15, 16, 18, 20, 22, 24]
 
     @ObservationIgnored private let defaults: UserDefaults
     /// The IDs of the sources turned off on this Mac. Anything else is on.
     private(set) var sourcesOff: Set<String>
     /// Account ID to base URL.
     private(set) var baseURLs: [String: URL]
+    /// The messages' and message box's text size, in points.
+    private(set) var textSize: CGFloat
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         sourcesOff = Set(defaults.stringArray(forKey: Self.offKey) ?? [])
         baseURLs = (defaults.dictionary(forKey: Self.baseURLsKey) as? [String: String] ?? [:]).compactMapValues(URL.init(string:))
+        let saved = defaults.double(forKey: Self.textSizeKey)
+        textSize = Self.textSizes.contains(saved) ? saved : ReadingTextStyle.defaultSize
+    }
+
+    var canZoomIn: Bool { textSize < Self.textSizes.last! }
+    var canZoomOut: Bool { textSize > Self.textSizes.first! }
+
+    /// Moves the text size one step up (`bigger`) or down.
+    func zoom(bigger: Bool) {
+        let next = bigger ? Self.textSizes.first { $0 > textSize } : Self.textSizes.last { $0 < textSize }
+        if let next { setTextSize(next) }
+    }
+
+    func resetZoom() { setTextSize(ReadingTextStyle.defaultSize) }
+
+    private func setTextSize(_ size: CGFloat) {
+        textSize = size
+        defaults.set(size, forKey: Self.textSizeKey)
     }
 
     func isOn(_ source: ModelSource) -> Bool { !sourcesOff.contains(source.id) }
