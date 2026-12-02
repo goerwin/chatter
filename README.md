@@ -98,11 +98,11 @@ Builds sign in one of three ways:
 
 Chatter starts with no models. Open Settings › Models (or choose **Add a Model…** in the message box), pick a source or add an account, and turn on the models you want in the picker:
 
-- **Claude Code:** uses the Claude Code you have installed and the account you're signed in to there (run `claude` in Terminal, then `/login`). Opus, Sonnet and Haiku always mean the latest version; add an exact model ID for a fixed one. Chatter runs it without tools, plugins or saved sessions, and sends the whole chat with each message.
+- **Claude Code:** uses the Claude Code you have installed and the account you're signed in to there (run `claude` in Terminal, then `/login`). Opus, Sonnet and Haiku always mean the latest version; add an exact model ID for a fixed one. Chatter runs it without plugins or saved sessions, sends the whole chat with each message, and lets Claude search and read the web.
 - **Codex:** uses the Codex you have installed and the ChatGPT account you're signed in to there, free plans included (run `codex` in Terminal, then choose Sign in with ChatGPT). It lists the models your plan can use. Chatter runs it in a read-only sandbox without your MCP servers, plugins or saved sessions, and sends the whole chat with each message.
 - **Apple Intelligence:** on this Mac, private and offline, on Macs that support it.
 - **Accounts:** add as many as you like with **Add Account…**, each with a name, an optional base URL (for a company gateway) and a key. Their models are listed by the API, and replies stream.
-  - **Anthropic:** the Messages API, with a key from platform.claude.com or your gateway. Gateways often want the key sent as `Authorization: Bearer` (**Send key as**). If a safety check declines a reply on Opus or Sonnet, the API answers with a fallback model instead.
+  - **Anthropic:** the Messages API, with a key from platform.claude.com or your gateway. Claude can search and read the web (billed per search by Anthropic). Gateways often want the key sent as `Authorization: Bearer` (**Send key as**). If a safety check declines a reply on Opus or Sonnet, the API answers with a fallback model instead.
   - **OpenAI:** the Responses API.
   - **OpenAI-compatible:** Chat Completions, for Ollama (`http://localhost:11434`), LM Studio (`http://localhost:1234`) or a gateway. The key is optional.
 

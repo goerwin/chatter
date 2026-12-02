@@ -2,7 +2,8 @@
 enum TranscriptPrompt {
     static let system = """
     You are a helpful assistant in Chatter, a chat app. Use Markdown when it helps. \
-    When earlier messages are included, they are this chat so far: continue it and reply to the last message.
+    When earlier messages are included, they are this chat so far: continue it and reply to the last message. \
+    Search the web only when the answer depends on recent or specific facts you don't know.
     """
 
     /// The system prompt followed by your instructions.

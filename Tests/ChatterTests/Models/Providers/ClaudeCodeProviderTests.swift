@@ -46,6 +46,8 @@ final class ClaudeCodeProviderTests: XCTestCase {
         let arguments = try String(contentsOf: directory.appending(path: "args.txt"), encoding: .utf8)
         XCTAssertTrue(arguments.contains("--no-session-persistence\n"))
         XCTAssertTrue(arguments.contains("--model\nopus\n"))
+        XCTAssertTrue(arguments.contains("--tools\nWebSearch,WebFetch\n"), "Claude can search the web")
+        XCTAssertTrue(arguments.contains("--allowedTools\nWebSearch,WebFetch\n"), "Without asking, since nobody can answer")
         XCTAssertTrue(arguments.contains("Keep answers short."), "Your instructions go in the system prompt")
     }
 

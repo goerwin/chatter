@@ -6,6 +6,8 @@ import XCTest
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var body = ""
+    /// Bodies for the next requests, in order; `body` once they run out.
+    nonisolated(unsafe) static var queuedBodies: [String] = []
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var lastBody: [String: Any]?
 
@@ -28,7 +30,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.body.utf8))
+        let body = Self.queuedBodies.isEmpty ? Self.body : Self.queuedBodies.removeFirst()
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -54,6 +57,7 @@ final class AnthropicAPIProviderTests: XCTestCase {
         configuration.protocolClasses = [StubURLProtocol.self]
         session = URLSession(configuration: configuration)
         StubURLProtocol.status = 200
+        StubURLProtocol.queuedBodies = []
         secrets.values[account.secretName] = "sk-ant-test"
     }
 
@@ -87,6 +91,53 @@ final class AnthropicAPIProviderTests: XCTestCase {
         XCTAssertEqual(body["fallbacks"] as? String, "default")
         XCTAssertEqual(body["stream"] as? Bool, true)
         XCTAssertEqual((body["messages"] as? [[String: String]])?.map { $0["content"] }, ["Hi", "Hey", "Again"])
+    }
+
+    func testClaudeCanSearchTheWeb() async throws {
+        StubURLProtocol.body = events([#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#])
+        for (model, search, fetch) in [
+            ("claude-opus-5-5", "web_search_20260209", "web_fetch_20260209"),
+            ("claude-sonnet-4-6", "web_search_20260209", "web_fetch_20260209"),
+            ("claude-haiku-5-5", "web_search_20250305", "web_fetch_20250910"),
+            ("claude-sonnet-4-5", "web_search_20250305", "web_fetch_20250910"),
+        ] {
+            try await AnthropicAPIProvider(account: account, model: model, secrets: secrets, session: session)
+                .generate(messages: [ChatMessage(role: .user, content: "Hi")]) { _ in }
+            let tools = try XCTUnwrap(StubURLProtocol.lastBody?["tools"] as? [[String: Any]])
+            XCTAssertEqual(tools.map { $0["type"] as? String }, [search, fetch], model)
+            XCTAssertEqual(tools.map { $0["name"] as? String }, ["web_search", "web_fetch"])
+        }
+    }
+
+    func testAPausedSearchResumesAndKeepsTheTextBeforeIt() async throws {
+        StubURLProtocol.queuedBodies = [events([
+            #"{"type":"message_start","message":{}}"#,
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me check."}}"#,
+            #"{"type":"content_block_stop","index":0}"#,
+            #"{"type":"content_block_start","index":1,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}}"#,
+            #"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"query\":"}}"#,
+            #"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"weather\"}"}}"#,
+            #"{"type":"content_block_stop","index":1}"#,
+            #"{"type":"message_delta","delta":{"stop_reason":"pause_turn"}}"#,
+        ])]
+        StubURLProtocol.body = events([
+            #"{"type":"message_start","message":{}}"#,
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_1","content":[]}}"#,
+            #"{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}"#,
+            #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"It's sunny."}}"#,
+            #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
+        ])
+        var reply = ""
+        try await AnthropicAPIProvider(account: account, model: "claude-opus-5-5", secrets: secrets, session: session)
+            .generate(messages: [ChatMessage(role: .user, content: "Weather?")]) { reply = $0 }
+
+        XCTAssertEqual(reply, "Let me check.\n\nIt's sunny.")
+        let messages = try XCTUnwrap(StubURLProtocol.lastBody?["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages.map { $0["role"] as? String }, ["user", "assistant"])
+        let partial = try XCTUnwrap(messages.last?["content"] as? [[String: Any]])
+        XCTAssertEqual(partial.first?["text"] as? String, "Let me check.")
+        XCTAssertEqual((partial.last?["input"] as? [String: String])?["query"], "weather")
     }
 
     func testHaikuHasNoServerSideFallback() async throws {

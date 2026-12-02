@@ -1,7 +1,8 @@
 import Foundation
 
 /// Claude through the installed Claude Code (`claude -p`), using the account you're signed
-/// in to there. It runs without tools, plugins or saved sessions, like a plain chat.
+/// in to there. It runs like a plain chat: no plugins or saved sessions, and no tools but web
+/// search and fetch, which it may use without asking.
 @MainActor
 final class ClaudeCodeProvider: AIProvider {
     private let model: String
@@ -30,7 +31,8 @@ final class ClaudeCodeProvider: AIProvider {
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
         process.arguments = [
             "-p", "--model", model,
-            "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--tools", "",
+            "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+            "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
             "--no-session-persistence", "--system-prompt", TranscriptPrompt.system(with: instructions),
             "--output-format", "stream-json", "--include-partial-messages", "--verbose",
         ] + (effort.map { ["--effort", $0.rawValue] } ?? [])
