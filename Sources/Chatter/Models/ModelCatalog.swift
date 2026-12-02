@@ -6,6 +6,13 @@ enum ModelCatalog {
     struct Item: Equatable, Identifiable, Sendable {
         var id: String
         var name: String
+
+        /// Every word of the search is in its name or ID, ignoring case and accents.
+        func matches(_ search: String) -> Bool {
+            search.split(whereSeparator: \.isWhitespace).allSatisfy { word in
+                name.localizedStandardContains(word) || id.localizedStandardContains(word)
+            }
+        }
     }
 
     /// Claude Code can't list models. These names always mean the latest version;

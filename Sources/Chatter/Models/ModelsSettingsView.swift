@@ -90,6 +90,10 @@ private struct SourceModelsView: View {
     @State private var hasKey = false
     @State private var connection = AccountSection.Connection.checking
     @State private var customID = ""
+    @State private var search = ""
+
+    /// Long lists get a search field.
+    private static let searchThreshold = 10
 
     /// The source's models, then any you added by ID that it doesn't list.
     private var items: [ModelCatalog.Item] {
@@ -123,7 +127,14 @@ private struct SourceModelsView: View {
                 } else if items.isEmpty {
                     Text(emptyText).foregroundStyle(.secondary)
                 }
-                ForEach(items) { item in ModelRow(item: item, source: source, settings: settings, onError: { message = $0 }) }
+                let shown = items.count > Self.searchThreshold ? items.filter { $0.matches(search) } : items
+                if items.count > Self.searchThreshold {
+                    ModelSearchField(text: $search)
+                    if shown.isEmpty {
+                        Text("No models match \u{201C}\(search)\u{201D}.").foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(shown) { item in ModelRow(item: item, source: source, settings: settings, onError: { message = $0 }) }
                 if source != .appleIntelligence {
                     HStack {
                         TextField("Exact model ID", text: $customID, prompt: Text(idExample))
@@ -220,6 +231,27 @@ private struct SourceModelsView: View {
             customID = ""
         } catch {
             message = error.message
+        }
+    }
+}
+
+private struct ModelSearchField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search models", text: $text, prompt: Text("Search by name or ID"))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .onExitCommand { text = "" }
+            if !text.isEmpty {
+                Button("Clear Search", systemImage: "xmark.circle.fill") { text = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .help("Clear Search")
+            }
         }
     }
 }
