@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Chatter
 
@@ -46,8 +47,79 @@ final class AttachmentTests: XCTestCase {
 
         XCTAssertEqual(model.draftAttachments.map(\.name), ["ok.txt"])
         let error = try XCTUnwrap(model.attachmentError)
-        XCTAssertTrue(error.contains("\u{201C}photo.png\u{201D} isn't a text file"))
+        XCTAssertTrue(error.contains("\u{201C}photo.png\u{201D} can't be read"))
         XCTAssertTrue(error.contains("\u{201C}huge.log\u{201D} is too large"))
+    }
+
+    func testWordDocumentsAndPDFsAreSentAsTheirText() async throws {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        let word = try NSAttributedString(string: "Budget is 40k").data(
+            from: NSRange(location: 0, length: 13), documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML]
+        )
+
+        model.attach([try temporaryFile("budget.docx", contents: word), try temporaryFile("plan.pdf", contents: pdf("Leave on Friday"))])
+        XCTAssertNil(model.attachmentError)
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+
+        let sent = try XCTUnwrap(provider.requests[0].last?.content)
+        XCTAssertTrue(sent.contains("<file name=\"budget.docx\">\nBudget is 40k"), sent)
+        XCTAssertTrue(sent.contains("Leave on Friday"), sent)
+    }
+
+    func testADocumentWithNoTextIsntAttached() throws {
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
+
+        model.attach([try temporaryFile("scan.pdf", contents: pdf(""))])
+
+        XCTAssertTrue(model.draftAttachments.isEmpty)
+        XCTAssertEqual(model.attachmentError, "\u{201C}scan.pdf\u{201D} has no text to read, like a scanned PDF.")
+    }
+
+    /// A one-page PDF showing `text`.
+    private func pdf(_ text: String) -> Data {
+        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
+        view.string = text
+        return view.dataWithPDF(inside: view.bounds)
+    }
+
+    func testAFileCanBeRemovedFromASentMessageSoLaterRepliesDontSeeIt() async throws {
+        let storage = InMemoryChatStorage()
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: storage, provider: provider)
+        model.attach([try temporaryFile("broken.txt", contents: Data("junk".utf8)), try temporaryFile("notes.txt", contents: Data("keep".utf8))])
+        model.draft = "Read these"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        provider.finish("Done")
+        await waitUntil { !model.isGenerating }
+        let message = try XCTUnwrap(model.selectedChat?.messages.first)
+
+        model.removeAttachment(try XCTUnwrap(message.attachments?.first).id, from: message.id)
+        model.draft = "And now?"
+        model.send()
+        await waitUntil { provider.requests.count == 2 }
+
+        let sent = provider.requests[1].map(\.content).joined()
+        XCTAssertFalse(sent.contains("junk"))
+        XCTAssertTrue(sent.contains("keep"))
+        XCTAssertEqual(storage.attachments.values.sorted(), ["keep"])
+    }
+
+    func testRemovingAMessagesOnlyFileRemovesTheMessage() async throws {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.attach([try temporaryFile("broken.txt", contents: Data("junk".utf8))])
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+        provider.finish("Done")
+        await waitUntil { !model.isGenerating }
+        let message = try XCTUnwrap(model.selectedChat?.messages.first)
+
+        model.removeAttachment(try XCTUnwrap(message.attachments?.first).id, from: message.id)
+
+        XCTAssertEqual(model.selectedChat?.messages.map(\.content), ["Done"])
     }
 
     func testRemovingOrDeletingDropsTheFiles() async throws {

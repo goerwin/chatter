@@ -8,7 +8,7 @@ struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     let role: Role
     var content: String
-    /// Text files sent with the message. Nil when there are none.
+    /// Files sent with the message. Nil when there are none.
     var attachments: [Attachment]?
     var status: Status
     var error: String?

@@ -16,6 +16,8 @@ struct MessageView: View {
     var onOpenSettings: (() -> Void)?
     /// Where an attached file's kept copy is, to show it in Finder.
     var fileURL: (Attachment) -> URL? = { _ in nil }
+    /// Takes an attached file out of the message.
+    var onRemoveAttachment: ((Attachment) -> Void)?
     @State private var isHovered = false
     @Environment(\.pasteboard) private var pasteboard
     @Environment(\.readingStyle) private var readingStyle
@@ -40,7 +42,18 @@ struct MessageView: View {
         switch message.role {
         case .user:
             if let attachments = message.attachments {
-                ForEach(attachments) { AttachmentChip(attachment: $0, fileURL: fileURL($0)) }
+                ForEach(attachments) { attachment in
+                    // The remove button shows while you point at the message, like its other actions.
+                    AttachmentChip(
+                        attachment: attachment, fileURL: fileURL(attachment),
+                        onRemove: onRemoveAttachment.flatMap { remove in isHovered || isKeyboardFocused ? { remove(attachment) } : nil }
+                    )
+                    .contextMenu {
+                        if let onRemoveAttachment {
+                            Button("Remove from Chat", systemImage: "xmark") { onRemoveAttachment(attachment) }
+                        }
+                    }
+                }
             }
             if !message.content.isEmpty { userBubble }
             // A message left without a reply, for example after quitting mid-reply.

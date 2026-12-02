@@ -120,7 +120,7 @@ final class ChatsModel {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draftAttachments.isEmpty
     }
 
-    /// Adds text files to the message box. Files that aren't text, or are too big, are
+    /// Adds files to the message box. Files that can't be read as text, or are too big, are
     /// left out, and `attachmentError` says why.
     func attach(_ files: [URL]) {
         var errors: [String] = []
@@ -138,6 +138,24 @@ final class ChatsModel {
     /// The file's kept copy, to show in Finder.
     func fileURL(of attachment: Attachment) -> URL? {
         storage.fileURL(of: attachment)
+    }
+
+    /// Takes a file out of a sent message, so later replies don't see it, and deletes it.
+    /// A message left with no text and no files goes away too. The chat keeps its place.
+    func removeAttachment(_ id: Attachment.ID, from messageID: ChatMessage.ID) {
+        guard let chatIndex = chats.firstIndex(where: { $0.messages.contains { $0.id == messageID } }),
+              let index = chats[chatIndex].messages.firstIndex(where: { $0.id == messageID }) else { return }
+        var message = chats[chatIndex].messages[index]
+        let remaining = (message.attachments ?? []).filter { $0.id != id }
+        message.attachments = remaining.isEmpty ? nil : remaining
+        if remaining.isEmpty && message.content.isEmpty {
+            chats[chatIndex].messages.remove(at: index)
+            queueOrder.removeAll { $0 == messageID }
+        } else {
+            chats[chatIndex].messages[index] = message
+        }
+        save()
+        removeUnusedAttachments()
     }
 
     func removeDraftAttachment(_ id: Attachment.ID) {

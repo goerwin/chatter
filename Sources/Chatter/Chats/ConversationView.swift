@@ -102,7 +102,8 @@ private struct MessageList: View {
                         activation: isFocused ? activation : nil,
                         onRetry: message.id == chat.messages.last?.id && model.canRetry ? { model.retry() } : nil,
                         onOpenSettings: onOpenSettings,
-                        fileURL: model.fileURL(of:)
+                        fileURL: model.fileURL(of:),
+                        onRemoveAttachment: { model.removeAttachment($0.id, from: message.id) }
                     )
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.content)) } action: { frames[message.id] = $0 }
                 }
@@ -240,7 +241,7 @@ private struct Composer: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(IconButtonStyle(size: 24, cornerRadius: 7))
                     .font(.system(size: 13, weight: .medium))
-                    .help("Attach text files")
+                    .help("Attach files")
                 ModelPicker(models: models, selection: $model.selection, onManage: onManageModels)
                 if let entry = model.selection.entry(in: models), entry.source.supportsEffort {
                     EffortPicker(entry: entry, selection: $model.selection)
@@ -276,7 +277,7 @@ private struct Composer: View {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.prompt = "Attach"
-        panel.message = "Choose text files to send with your message."
+        panel.message = "Choose text files, documents or PDFs to send with your message."
         guard let window = NSApp.keyWindow else { return }
         panel.beginSheetModal(for: window) { response in
             if response == .OK { model.attach(panel.urls) }
