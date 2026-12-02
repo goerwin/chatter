@@ -74,7 +74,7 @@ struct ChatSidebar: View {
 }
 
 extension ChatSidebar {
-    /// Asks before deleting, like Finder: ⌘D deletes, and Return or Escape cancels.
+    /// Asks before deleting, like Finder: ⌘D deletes, and Escape cancels.
     private func confirmDelete(_ chat: Chat, in window: NSWindow? = nil) {
         let alert = DeleteConfirmation.alert(for: chat.title)
         guard let window = window ?? NSApp.keyWindow else { return }
@@ -96,8 +96,8 @@ enum DeleteConfirmation {
         delete.keyEquivalent = "d"
         delete.keyEquivalentModifierMask = .command
         let cancel = alert.addButton(withTitle: "Cancel")
-        // Return cancels too, so a stray Return never deletes.
-        cancel.keyEquivalent = "\r"
+        // No default button, so neither looks primary and a stray Return does nothing.
+        cancel.keyEquivalent = "\u{1B}"
         return alert
     }
 }

@@ -297,7 +297,7 @@ final class ChatsModelTests: XCTestCase {
         XCTAssertEqual(model.chats.last?.title, "Other")
     }
 
-    func testDeletingAsksFirstWithCommandDToDeleteAndReturnToCancel() {
+    func testDeletingAsksFirstWithCommandDToDeleteAndEscapeToCancel() {
         let alert = DeleteConfirmation.alert(for: "Plan the trip")
         XCTAssertEqual(alert.messageText, "Delete \u{201C}Plan the trip\u{201D}?")
         let delete = alert.buttons[0], cancel = alert.buttons[1]
@@ -306,7 +306,7 @@ final class ChatsModelTests: XCTestCase {
         XCTAssertEqual(delete.keyEquivalent, "d")
         XCTAssertEqual(delete.keyEquivalentModifierMask, .command)
         XCTAssertEqual(cancel.title, "Cancel")
-        XCTAssertEqual(cancel.keyEquivalent, "\r")
+        XCTAssertEqual(cancel.keyEquivalent, "\u{1B}")
     }
 }
 
