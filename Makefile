@@ -6,6 +6,7 @@ BUILD_DIR ?= .build/app
 DIST_DIR ?= dist
 APP_BUNDLE := $(BUILD_DIR)/Chatter.app
 CODE_SIGNING_IDENTITY ?=
+DOTFILES_DIR ?= $(HOME)/Projects/dotfiles
 
 .PHONY: help test docs assets build dev-app install release release-patch release-minor release-major clean
 
@@ -42,19 +43,11 @@ install:
 	CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/install.zsh
 
 release:
-	@mkdir -p "$(DIST_DIR)"
 	CHATTER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh release
-	DIST_DIR="$(DIST_DIR)" Scripts/make-dmg.sh "$(APP_BUNDLE)"
-	cd "$(DIST_DIR)" && shasum -a 256 "Chatter-$(VERSION).dmg" > "Chatter-$(VERSION)-SHA256SUMS"
+	"$(DOTFILES_DIR)/lib/mac-release/dmg.zsh" "$(APP_BUNDLE)" "$(DIST_DIR)"
 
-release-patch:
-	Scripts/release.sh patch
-
-release-minor:
-	Scripts/release.sh minor
-
-release-major:
-	Scripts/release.sh major
+release-patch release-minor release-major:
+	"$(DOTFILES_DIR)/lib/mac-release/tag.zsh" $(@:release-%=%)
 
 clean:
 	rm -rf .build "$(BUILD_DIR)" "$(DIST_DIR)"

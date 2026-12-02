@@ -1,115 +1,35 @@
+# Builds and publishes a release with the shared Mac release workflow in dotfiles.
+# make release-patch|minor|major pushes the tag. Run it from the Actions tab to
+# build a tag (and publish it again if checked), or without a tag to check that
+# the current branch builds.
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag to release, such as v0.1.0
-        required: true
+        description: Tag to build, such as v1.2.0. Empty builds this branch without publishing.
+        required: false
         type: string
-
-permissions:
-  contents: read
+      publish:
+        description: Publish the GitHub release
+        type: boolean
+        default: false
 
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref }}
-  cancel-in-progress: true
+  group: release-${{ inputs.tag || github.ref_name }}
+
+permissions:
+  contents: write
 
 jobs:
   release:
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-          fetch-depth: 0
-
-      - name: Resolve version
-        run: |
-          set -euo pipefail
-          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Tag '$TAG' is not a stable vMAJOR.MINOR.PATCH version." >&2
-            exit 1
-          fi
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-
-      - name: Test
-        run: make test
-
-      - name: Install signing certificate
-        env:
-          BUILD_CERTIFICATE_BASE64: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64 }}
-          P12_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64_PASSWORD }}
-          APP_CERTIFICATE: ${{ secrets.MAC_APP_CERTIFICATE }}
-        run: |
-          set -euo pipefail
-          for name in BUILD_CERTIFICATE_BASE64 P12_PASSWORD KEYCHAIN_PASSWORD APP_CERTIFICATE; do
-            [[ -n "${!name}" ]] || { echo "$name is required" >&2; exit 1; }
-          done
-
-          keychain="$RUNNER_TEMP/chatter-signing.keychain-db"
-          certificate="$RUNNER_TEMP/chatter-certificate.p12"
-          trap 'rm -f "$certificate"' EXIT
-          printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$certificate"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
-          security import "$certificate" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$keychain"
-          security list-keychain -d user -s "$keychain"
-
-      - name: Build release DMG
-        env:
-          APP_CERTIFICATE: ${{ secrets.MAC_APP_CERTIFICATE }}
-        run: make release VERSION="$VERSION" CODE_SIGNING_IDENTITY="$APP_CERTIFICATE"
-
-      - name: Prepare release notes
-        run: Scripts/release-notes.sh "$TAG" > "dist/Chatter-$VERSION.md"
-
-      - name: Generate signed update feed
-        env:
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          [[ -n "$SPARKLE_PRIVATE_KEY" ]] || { echo "SPARKLE_PRIVATE_KEY is required" >&2; exit 1; }
-          printf '%s' "$SPARKLE_PRIVATE_KEY" | .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
-            --ed-key-file - --embed-release-notes \
-            --download-url-prefix "$REPO_URL/releases/download/$TAG/" \
-            --link "$REPO_URL" \
-            dist
-          [[ "$(xmllint --xpath 'count(/rss/channel/item/enclosure/@*[local-name()="edSignature"])' dist/appcast.xml)" == 1 ]] || {
-            echo "The update must be signed with the key matching SUPublicEDKey in Resources/Info.plist." >&2
-            exit 1
-          }
-
-      - name: Publish GitHub Release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          assets=(
-            "dist/Chatter-$VERSION.dmg"
-            "dist/Chatter-$VERSION-SHA256SUMS"
-            "dist/appcast.xml"
-          )
-          notes="dist/Chatter-$VERSION.md"
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --clobber
-            gh release edit "$TAG" --title "Chatter $TAG" --notes-file "$notes"
-          else
-            gh release create "$TAG" "${assets[@]}" \
-              --title "Chatter $TAG" \
-              --notes-file "$notes" \
-              --verify-tag
-          fi
+    uses: goerwin/dotfiles/.github/workflows/mac-release.yml@main
+    with:
+      app-name: Chatter
+      tag: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
+      publish: ${{ github.event_name == 'push' || inputs.publish }}
+      checks: make test
+    secrets: inherit
