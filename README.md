@@ -6,6 +6,8 @@
 
 A native macOS chat app for Claude (through your Claude Code login or an API key), OpenAI (through your ChatGPT login in Codex, free plans included, or an API key), Apple Intelligence, and local models in Ollama or LM Studio.
 
+Website: https://goerwin.github.io/chatter/
+
 Requires macOS 26 or later. Apple Intelligence requires a supported Mac with Apple Intelligence enabled and ready.
 
 ## Features
