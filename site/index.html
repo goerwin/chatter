@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chatter - quick questions deserve a quick app</title>
+<meta name="description" content="A native Mac chat for Claude, ChatGPT and local models. Light, fast, and always right where you left it.">
+<meta property="og:title" content="Chatter - quick questions deserve a quick app">
+<meta property="og:description" content="A native Mac chat for Claude, ChatGPT and local models. Light, fast, and always right where you left it.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: bright and conversational. The hero is a launcher sending a question and Chatter answering; sections alternate text and live demos. */
+:root {
+  --bg: #f4f4fa;
+  --field: #e9eaf8;
+  --fg: #15161c;
+  --muted: #5f6374;
+  --card: #ffffff;
+  --line: #dcdeea;
+  --accent: #4f56d9;
+  --on-accent: #ffffff;
+  --code: #eeeff6;
+  --shadow: 0 30px 60px -28px rgb(40 44 110 / .35);
+  --display: "Instrument Sans", -apple-system, system-ui, sans-serif;
+  --text: "Figtree", -apple-system, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121318; --field: #1b1c2a; --fg: #eef0f8; --muted: #9296a6; --card: #1c1d24; --line: #2c2e3a; --accent: #7c83ff; --on-accent: #0f1020; --code: #16171d; --shadow: 0 30px 60px -28px rgb(0 0 0 / .8); color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #121318; --field: #1b1c2a; --fg: #eef0f8; --muted: #9296a6; --card: #1c1d24; --line: #2c2e3a; --accent: #7c83ff; --on-accent: #0f1020; --code: #16171d; --shadow: 0 30px 60px -28px rgb(0 0 0 / .8); color-scheme: dark }
+
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body { background: var(--bg); color: var(--fg); font: 400 17px/1.55 var(--text); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.in { max-width: 1040px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+code { font: 0.88em var(--mono); }
+kbd { font: 600 0.82em var(--text); padding: 2px 8px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); white-space: nowrap; }
+
+nav.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; }
+nav.top .name { display: flex; align-items: center; gap: 10px; font: 700 20px var(--display); text-decoration: none; letter-spacing: -0.02em; }
+nav.top svg { width: 34px; height: 34px; }
+nav.top .links { display: flex; gap: 22px; font-weight: 500; font-size: 15px; color: var(--muted); }
+nav.top .links a { text-decoration: none; }
+nav.top .links a:hover { color: var(--fg); }
+
+.btn { display: inline-flex; align-items: center; padding: 13px 24px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 16px var(--text); text-decoration: none; border: 0; cursor: pointer; transition: transform .15s; }
+.btn:hover { transform: translateY(-1px); }
+.btn.ghost { background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: 1fr 1.05fr; gap: 40px; align-items: center; padding-block: 40px 24px; }
+.hero h1 { margin: 0; font: 700 clamp(42px, 6.6vw, 76px)/0.98 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero p { margin: 22px 0 0; font-size: 20px; color: var(--muted); max-width: 30ch; }
+.hero .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 30px; }
+
+/* Launcher scene */
+.stage { position: relative; height: 460px; border-radius: 28px; background: var(--field); overflow: hidden; }
+.stage::before { content: ""; position: absolute; inset: -30%; background: radial-gradient(40% 40% at 70% 20%, rgb(124 131 255 / .35), transparent 70%), radial-gradient(35% 35% at 15% 90%, rgb(124 131 255 / .2), transparent 70%); }
+.launch { position: absolute; left: 50%; top: 30px; width: 86%; transform: translateX(-50%); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); border: 1px solid var(--line); transition: opacity .2s, transform .2s; }
+.launch.gone { opacity: 0; transform: translate(-50%, -8px) scale(.98); }
+.launch .field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; font-size: 16px; min-height: 52px; }
+.launch .field svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.launch .kw { font-weight: 600; color: var(--accent); }
+.launch .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.launch .row b { color: var(--fg); font-weight: 600; }
+.tcur { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: -0.2em; margin-left: 1px; }
+.cwin { position: absolute; left: 7%; right: 7%; bottom: 26px; top: 120px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; opacity: 0; transform: translateY(18px) scale(.96); transform-origin: 50% 0; }
+.cwin.open { opacity: 1; transform: none; transition: opacity .12s, transform .22s cubic-bezier(.2,.9,.3,1.25); }
+.cwin .tb { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.cwin .tb i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.cwin .tb span { margin-left: 8px; font-weight: 600; color: var(--fg); }
+.msgs { padding: 16px; display: grid; gap: 10px; align-content: start; overflow: hidden; }
+.q { justify-self: end; max-width: 85%; padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--on-accent); font-weight: 500; font-size: 15px; }
+.a { justify-self: start; max-width: 92%; display: grid; gap: 6px; font-size: 15px; }
+.a .tag { justify-self: start; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--field); color: var(--accent); }
+.a p { margin: 0; }
+.a pre { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--code); font: 13px/1.6 var(--mono); white-space: pre-wrap; }
+.comp { margin: 0 12px 12px; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.comp span:first-child { flex: 1; }
+.comp .mdl { font-size: 12px; font-weight: 600; color: var(--fg); padding: 3px 9px; border-radius: 999px; background: var(--field); }
+.comp .snd { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); }
+
+/* Sections */
+section.blk { padding-block: 120px 0; }
+section.blk h2 { margin: 0; font: 700 clamp(32px, 4.8vw, 54px)/1.02 var(--display); letter-spacing: -0.04em; max-width: 16ch; text-wrap: balance; }
+section.blk .lead { margin: 18px 0 0; max-width: 50ch; color: var(--muted); font-size: 19px; }
+
+/* Big jobs vs quick questions */
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 44px; }
+.vs > div { padding: 28px; border-radius: 22px; display: grid; gap: 16px; align-content: start; }
+.vs h3 { margin: 0; font: 700 20px var(--display); letter-spacing: -0.02em; }
+.vs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+/* The agent side reads like a task list in a terminal */
+.vs .them { border: 1px dashed var(--line); color: var(--muted); }
+.vs .them li { font: 14px/1.5 var(--mono); }
+.vs .them li::before { content: "> "; color: var(--muted); opacity: .6; }
+/* Chatter's side is a little conversation */
+.vs .us { background: var(--card); border: 1px solid var(--line); }
+.vs .us ul { justify-items: end; }
+.vs .us li { max-width: 90%; padding: 8px 14px; border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--on-accent); font-weight: 500; font-size: 15.5px; }
+.vs .us li:nth-child(2) { opacity: .85; }
+.vs .us li:nth-child(3) { opacity: .7; }
+.vs p { margin: 0; font-size: 15px; color: var(--muted); }
+
+/* Quit and reopen demo */
+.memory { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; margin-top: 44px; }
+.mini { position: relative; height: 330px; border-radius: 24px; background: var(--field); display: grid; place-items: center; overflow: hidden; }
+.mini .cwin { position: relative; inset: auto; width: 86%; height: 270px; opacity: 1; transform: none; transition: opacity .18s, transform .22s cubic-bezier(.4,0,.6,1); }
+.mini .cwin.closed { opacity: 0; transform: scale(.85); }
+.mini .cwin.back { transition: opacity .12s, transform .22s cubic-bezier(.2,.9,.3,1.25); }
+.mini .gone { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 500; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.mini .gone.show { opacity: 1; }
+.draft { color: var(--fg) !important; }
+.checks { margin: 24px 0 28px; padding: 0; list-style: none; display: grid; gap: 12px; }
+.checks li { display: flex; gap: 12px; align-items: baseline; font-size: 18px; }
+.checks li::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); transform: translateY(-2px); }
+
+/* Facts */
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 44px; }
+.fact { padding: 26px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+.fact b { font: 700 clamp(36px, 4.4vw, 52px)/1 var(--display); letter-spacing: -0.04em; }
+.fact span { color: var(--muted); font-size: 15.5px; }
+
+/* Workflow */
+.flow { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; margin-top: 44px; }
+.term { border-radius: 18px; background: #101116; color: #e7e9f2; overflow: hidden; min-width: 0; }
+.term .tb { padding: 10px 14px; font: 12px var(--mono); color: #8a8ea0; border-bottom: 1px solid #23252e; }
+.term pre { margin: 0; padding: 18px; overflow-x: auto; font: 13.5px/1.8 var(--mono); }
+.term .p { color: #8f95ff; }
+.term .m { color: #6b6f80; }
+.uses { display: grid; gap: 10px; align-content: start; }
+.use { padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 2px; }
+.use b { font: 700 17px var(--display); }
+.use span { color: var(--muted); font-size: 15px; }
+
+.sources { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 36px; padding: 0; list-style: none; }
+.sources li { padding: 10px 18px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font: 600 16px var(--text); }
+
+/* Closing: the download sits in Chatter's own message box */
+.end { margin-top: 140px; display: grid; justify-items: center; text-align: center; gap: 22px; }
+.end h2 { margin: 0; font: 700 clamp(34px, 5.4vw, 60px)/1 var(--display); letter-spacing: -0.035em; }
+.end .box { width: min(620px, 100%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 22px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); text-align: left; }
+.end .box span { flex: 1; min-width: 0; color: var(--muted); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.end .box .tcur { animation: blink 1.06s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.end p { margin: 0; max-width: 52ch; color: var(--muted); font-size: 15px; }
+.end + footer { margin-top: 96px; }
+@media (prefers-reduced-motion: reduce) { .end .box .tcur { animation: none; } }
+footer { padding-block: 32px 48px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
+footer a { text-decoration: none; }
+
+@media (max-width: 860px) {
+  .hero, .vs, .memory, .flow { grid-template-columns: 1fr; }
+  .facts { grid-template-columns: 1fr; }
+  .stage { height: 440px; }
+  .end { padding: 40px 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch, .cwin, .mini .gone { transition: none !important; }
+}
+</style>
+<style>body { margin: 0; } img { max-width: 100%; }</style>
+</head>
+<body>
+<div class="in">
+  <nav class="top">
+    <a class="name" href="#"><svg viewBox="100 100 824 824" aria-hidden="true"><rect x="100" y="100" width="824" height="824" rx="185" fill="#1c1d22"/><path d="M447.6 558 A176 176 0 1 1 545.6 637.4 L420 700 Z" fill="#7c83ff" fill-opacity=".16" stroke="#7c83ff" stroke-width="52" stroke-linejoin="round"/><g stroke="#e9eef7" stroke-linecap="round" stroke-width="38"><path d="M200 400 H350"/><path d="M240 480 H350" opacity=".7"/><path d="M280 560 H360" opacity=".42"/></g></svg>Chatter</a>
+    <div class="links"><a href="#workflow">Workflows</a><a href="#install">Install</a><a href="https://github.com/goerwin/chatter">GitHub</a></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>Quick questions deserve a quick app.</h1>
+      <p>A native Mac chat for Claude, ChatGPT and local models. Light, fast, and always right where you left it.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/goerwin/chatter/releases/latest">Download for Mac</a>
+        <span class="meta" data-version>free, macOS 26+</span>
+      </div>
+    </div>
+    <div class="stage" aria-hidden="true">
+      <div class="launch" id="launch">
+        <div class="field"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 5 5" stroke-linecap="round"/></svg><span id="ltext"></span></div>
+        <div class="row"><span><b>Ask Chatter</b> from your launcher</span><kbd>↩</kbd></div>
+      </div>
+      <div class="cwin" id="cwin">
+        <div class="tb"><i></i><i></i><i></i><span id="ctitle">Quick question</span></div>
+        <div class="msgs" id="msgs"></div>
+        <div class="comp"><span>Message</span><span class="mdl" id="cmodel">Haiku</span><span class="snd"></span></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="blk">
+    <h2>Not another coding agent.</h2>
+    <p class="lead">Claude Code and Codex are great at big jobs. Chatter is for the small questions in between, with the same logins you already use.</p>
+    <div class="vs">
+      <div class="them">
+        <h3>Your coding agent</h3>
+        <ul><li>Refactor the payments module</li><li>Fix the failing tests</li><li>Review this pull request</li></ul>
+        <p>Big tasks, in your project, with your tools.</p>
+      </div>
+      <div class="us">
+        <h3>Chatter</h3>
+        <ul><li>What's the flag to undo a commit?</li><li>Fix the grammar in this sentence</li><li>Translate this into Spanish</li></ul>
+        <p>Ask, read, copy, close. Done in seconds.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="memory">
+      <div>
+        <h2>Close it. Nothing's lost.</h2>
+        <ul class="checks">
+          <li>The chat you had open opens again</li>
+          <li>Each chat keeps its own model</li>
+          <li>Half-written messages wait for you</li>
+        </ul>
+        <button class="btn ghost" id="quit">Quit and reopen</button>
+      </div>
+      <div class="mini">
+        <div class="cwin" id="mwin">
+          <div class="tb"><i></i><i></i><i></i><span>Spanish practice</span></div>
+          <div class="msgs">
+            <div class="q">How do I say "I'm running late"?</div>
+            <div class="a"><span class="tag">Sonnet</span><p>"Voy tarde" or "Se me hizo tarde", which is more common in Latin America.</p></div>
+          </div>
+          <div class="comp"><span class="draft">And how about "I'll be th</span><span class="mdl">Sonnet</span><span class="snd"></span></div>
+        </div>
+        <div class="gone" id="mgone">Chatter is closed</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>Native. Light. Snappy.</h2>
+    <p class="lead">Built in Swift for the Mac, with no web page inside. It opens fast, scrolls smoothly, and stays out of your way.</p>
+    <div class="facts">
+      <div class="fact"><b>2 MB</b><span>download. The whole app.</span></div>
+      <div class="fact"><b>Swift</b><span>AppKit and SwiftUI, like the apps that come with your Mac</span></div>
+      <div class="fact"><b>Local</b><span>Chats are saved on your Mac, and local models never leave it</span></div>
+    </div>
+  </section>
+
+  <section class="blk" id="workflow">
+    <h2>Fits into the tools you already use.</h2>
+    <p class="lead"><code>Chatter send</code> opens a chat and asks from anywhere that runs a command.</p>
+    <div class="flow">
+      <div class="term"><div class="tb">zsh</div>
+<pre><span class="m"># once: alias Chatter=/Applications/Chatter.app/Contents/MacOS/Chatter</span>
+<span class="p">$</span> Chatter send "What's a good name for a cat?"
+
+<span class="m"># Reuse one chat, start it fresh, pick a model</span>
+<span class="p">$</span> Chatter send --chat "Fix Grammar" --replace \
+    --model haiku \
+    --instructions "Return only the fixed text." \
+    "I has a question."</pre></div>
+      <div class="uses">
+        <div class="use"><b>Alfred, Raycast, Tinycast</b><span>Make a command that sends what you type</span></div>
+        <div class="use"><b>Shortcuts and scripts</b><span>Fix grammar, translate or summarize in one step</span></div>
+        <div class="use"><b>The keyboard</b><span><kbd>⌘</kbd> <kbd>N</kbd> new chat, <kbd>⌘</kbd> <kbd>1</kbd>-<kbd>9</kbd> jump, <kbd>⌘</kbd> <kbd>C</kbd> copy the reply</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2>Every model, one picker.</h2>
+    <p class="lead">Use the Claude Code and Codex logins you have, free ChatGPT plans included. Or bring API keys and local models.</p>
+    <ul class="sources"><li>Claude Code</li><li>Codex</li><li>Apple Intelligence</li><li>Anthropic API</li><li>OpenAI API</li><li>Ollama</li><li>LM Studio</li></ul>
+  </section>
+
+  <div class="end" id="install">
+    <h2>Ask your first question.</h2>
+    <div class="box"><span>What should I ask first?<span class="tcur"></span></span><a class="btn" href="https://github.com/goerwin/chatter/releases/latest">Download for Mac</a></div>
+    <p>Drag Chatter to Applications. If macOS blocks it, choose Open Anyway in System Settings, Privacy &amp; Security.</p>
+  </div>
+
+  <footer><span>Chatter, open source under the MIT license</span><a href="https://github.com/goerwin/chatter">github.com/goerwin/chatter</a></footer>
+</div>
+
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+
+const asks = [
+  { q: "how do I undo my last commit?", title: "Git", model: "Haiku",
+    a: [["p", "Keep the changes and undo the commit:"], ["pre", "git reset --soft HEAD~1"]] },
+  { q: "fix: I has went to the store", title: "Fix Grammar", model: "Apple Intelligence",
+    a: [["p", "I went to the store."]] },
+  { q: "what's 18% of 240?", title: "Quick math", model: "GPT-5",
+    a: [["p", "43.2"]] }
+];
+const launch = $("launch"), ltext = $("ltext"), cwin = $("cwin"), msgs = $("msgs");
+
+async function typeInto(el, parts) {
+  for (let i = 0; i <= parts.length; i++) {
+    el.innerHTML = '<span class="kw">chat</span> ' + parts.slice(0, i).replace(/[<>&]/g, "") + '<span class="tcur"></span>';
+    await sleep(42 + Math.random() * 40);
+  }
+}
+async function streamAnswer(a) {
+  const box = document.createElement("div");
+  box.className = "a";
+  box.innerHTML = `<span class="tag">${a.model}</span>`;
+  msgs.append(box);
+  for (const [tag, text] of a.a) {
+    const el = document.createElement(tag);
+    box.append(el);
+    const words = text.split(" ");
+    for (let i = 0; i < words.length; i++) { el.textContent = words.slice(0, i + 1).join(" "); await sleep(55); }
+  }
+}
+async function hero() {
+  if (reduce) {
+    const a = asks[0];
+    ltext.innerHTML = '<span class="kw">chat</span> ' + a.q;
+    launch.classList.add("gone");
+    $("ctitle").textContent = a.title; $("cmodel").textContent = a.model;
+    msgs.innerHTML = `<div class="q">${a.q}</div>`;
+    await streamAnswer(a);
+    cwin.className = "cwin open";
+    return;
+  }
+  for (let n = 0; ; n = (n + 1) % asks.length) {
+    const a = asks[n];
+    cwin.className = "cwin"; msgs.innerHTML = "";
+    launch.classList.remove("gone");
+    ltext.innerHTML = '<span class="tcur"></span>';
+    await sleep(600);
+    await typeInto(ltext, a.q);
+    await sleep(380);
+    launch.classList.add("gone");
+    $("ctitle").textContent = a.title; $("cmodel").textContent = a.model;
+    msgs.innerHTML = `<div class="q">${a.q}</div>`;
+    cwin.className = "cwin open";
+    await sleep(380);
+    await streamAnswer(a);
+    await sleep(2400);
+  }
+}
+hero();
+
+// Quit and reopen: the window comes back exactly as it was
+const mwin = $("mwin"), mgone = $("mgone"), quit = $("quit");
+quit.addEventListener("click", async () => {
+  quit.disabled = true;
+  mwin.classList.remove("back");
+  mwin.classList.add("closed");
+  await sleep(250); mgone.classList.add("show");
+  await sleep(900); mgone.classList.remove("show");
+  mwin.classList.add("back");
+  mwin.classList.remove("closed");
+  await sleep(300);
+  quit.disabled = false;
+});
+</script>
+<script>
+// Shows the latest release's version; without a connection it just stays out.
+fetch("https://api.github.com/repos/goerwin/chatter/releases/latest").then(r => r.ok ? r.json() : null).then(j => {
+  if (j && j.tag_name) document.querySelectorAll("[data-version]").forEach(e => e.textContent = j.tag_name + ", " + e.textContent);
+}).catch(() => {});
+</script>
+</body>
+</html>
