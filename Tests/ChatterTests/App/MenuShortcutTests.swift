@@ -5,32 +5,49 @@ import XCTest
 @MainActor
 final class MenuShortcutTests: XCTestCase {
     private final class Target: NSObject {
-        var count = 0
-        @objc func run(_ sender: Any?) { count += 1 }
+        var runs: [String] = []
+        @objc func run(_ sender: NSMenuItem) { runs.append(sender.title) }
+    }
+
+    /// A main menu like the app's: Hide Chatter on Cmd+H, then the Chat menu with its defaults.
+    private func installMenu(_ target: Target) -> () -> Void {
+        _ = NSApplication.shared
+        func item(_ title: String, _ key: String, _ modifiers: NSEvent.ModifierFlags) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: #selector(Target.run(_:)), keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            item.target = target
+            return item
+        }
+        let menu = NSMenu()
+        for (title, items) in [("Chatter", [item("Hide Chatter", "h", .command)]),
+                               ("Chat", [item("Previous Chat", "h", .option), item("Next Chat", "l", .option)])] {
+            let top = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            top.submenu = NSMenu(title: title)
+            items.forEach { top.submenu?.addItem($0) }
+            menu.addItem(top)
+        }
+        let previousMenu = NSApp.mainMenu
+        NSApp.mainMenu = menu
+        return { NSApp.mainMenu = previousMenu }
+    }
+
+    private func typingWindow() async throws -> (NSWindow, NSTextView) {
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
+        let window = await makeWindow(model: model)
+        let input = try composer(in: window)
+        window.makeFirstResponder(input)
+        input.insertText("Hi", replacementRange: input.selectedRange())
+        return (window, input)
     }
 
     func testOptionShortcutsRunTheirCommandWhileTyping() async throws {
         let target = Target()
-        let menu = NSMenu()
-        let chat = NSMenuItem(title: "Chat", action: nil, keyEquivalent: "")
-        chat.submenu = NSMenu(title: "Chat")
-        let next = NSMenuItem(title: "Next Chat", action: #selector(Target.run(_:)), keyEquivalent: "l")
-        next.keyEquivalentModifierMask = .option
-        next.target = target
-        chat.submenu?.addItem(next)
-        menu.addItem(chat)
-        let previousMenu = NSApp.mainMenu
-        NSApp.mainMenu = menu
-        defer { NSApp.mainMenu = previousMenu }
-        let monitor = MenuShortcutPriority.install()
+        let restore = installMenu(target)
+        defer { restore() }
+        let monitor = CommandShortcuts.install { Config() }
         defer { NSEvent.removeMonitor(monitor) }
-
-        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
-        let window = await makeWindow(model: model)
+        let (window, input) = try await typingWindow()
         defer { window.close() }
-        let input = try composer(in: window)
-        window.makeFirstResponder(input)
-        input.insertText("Hi", replacementRange: input.selectedRange())
 
         NSApp.sendEvent(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: .option, timestamp: 0, windowNumber: window.windowNumber,
@@ -38,41 +55,40 @@ final class MenuShortcutTests: XCTestCase {
         )!)
         await settle(window)
 
-        XCTAssertEqual(target.count, 1)
+        XCTAssertEqual(target.runs, ["Next Chat"])
         XCTAssertEqual(input.string, "Hi")
     }
 
-    func testAnExtraShortcutPressesTheCommandsMenuItem() async throws {
-        _ = NSApplication.shared
+    func testAKeyYouSetBeatsTheAppsOwnMenus() async throws {
         let target = Target()
-        let menu = NSMenu()
-        let chat = NSMenuItem(title: "Chat", action: nil, keyEquivalent: "")
-        chat.submenu = NSMenu(title: "Chat")
-        let next = NSMenuItem(title: "Next Chat", action: #selector(Target.run(_:)), keyEquivalent: "l")
-        next.keyEquivalentModifierMask = .option
-        next.target = target
-        chat.submenu?.addItem(next)
-        // The first item is the app menu, as in the app.
-        menu.addItem(NSMenuItem(title: "Chatter", action: nil, keyEquivalent: ""))
-        menu.addItem(chat)
-        let previousMenu = NSApp.mainMenu
-        NSApp.mainMenu = menu
-        defer { NSApp.mainMenu = previousMenu }
-        let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Next Chat": ["alt+l", "cmd+shift+down"] } }"#.utf8))
-        let monitor = ExtraShortcuts.install { config }
+        let restore = installMenu(target)
+        defer { restore() }
+        let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Previous Chat": "cmd+h" } }"#.utf8))
+        let monitor = CommandShortcuts.install { config }
         defer { NSEvent.removeMonitor(monitor) }
-
-        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
-        let window = await makeWindow(model: model)
+        let (window, _) = try await typingWindow()
         defer { window.close() }
-        let input = try composer(in: window)
-        window.makeFirstResponder(input)
-        input.insertText("Hi", replacementRange: input.selectedRange())
+
+        await pressKey("h", code: 4, modifiers: .command, in: window)
+
+        XCTAssertEqual(target.runs, ["Previous Chat"], "Not Hide Chatter")
+    }
+
+    func testAnExtraShortcutRunsTheCommand() async throws {
+        let target = Target()
+        let restore = installMenu(target)
+        defer { restore() }
+        let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Next Chat": ["alt+l", "cmd+shift+down", "f3"] } }"#.utf8))
+        let monitor = CommandShortcuts.install { config }
+        defer { NSEvent.removeMonitor(monitor) }
+        let (window, _) = try await typingWindow()
+        defer { window.close() }
 
         await pressKey("\u{F701}", code: 125, modifiers: [.command, .shift], in: window)
-        XCTAssertEqual(target.count, 1)
+        await pressKey("\u{F706}", code: 99, modifiers: .function, in: window)
+        XCTAssertEqual(target.runs, ["Next Chat", "Next Chat"])
         await pressKey("\u{F700}", code: 126, modifiers: [.command, .shift], in: window)
-        XCTAssertEqual(target.count, 1, "Other keys go to the text as usual")
+        XCTAssertEqual(target.runs.count, 2, "Other keys go to the text as usual")
     }
 
     func testTabAndShiftTabMoveBetweenAreasLikeANormalTextField() async throws {

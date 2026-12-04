@@ -76,6 +76,8 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(Shortcut(event: event("\r", code: 36, .command))?.text, "cmd+enter")
         XCTAssertEqual(Shortcut(event: event("\t", code: 48, .option))?.text, "alt+tab")
         XCTAssertEqual(Shortcut(event: event("\u{F701}", code: 125, .option))?.text, "alt+down")
+        XCTAssertEqual(Shortcut(event: event("\u{F706}", code: 99, .function))?.text, "f3", "Function keys need no modifier")
+        XCTAssertEqual(Shortcut(event: event("\u{F707}", code: 118, [.function, .command]))?.symbols, "⌘F4")
         XCTAssertNil(Shortcut(event: event("l", code: 37, [])), "Plain typing can't be a shortcut")
         XCTAssertNil(Shortcut(event: event("L", code: 37, .shift)))
         XCTAssertEqual(Shortcut(key: "\u{F701}", modifiers: [.command, .shift]).symbols, "⇧⌘↓")

@@ -19,12 +19,19 @@ struct Shortcut: Hashable, Sendable {
         "up": "\u{F700}", "down": "\u{F701}", "left": "\u{F702}", "right": "\u{F703}",
         "tab": "\t", "enter": "\r", "return": "\r", "escape": "\u{1B}", "esc": "\u{1B}",
         "delete": "\u{8}", "backspace": "\u{8}", "space": " ",
-    ]
+    ].merging(functionKeys.map { ($0.lowercased(), $1) }) { $1 }
     /// The names `text` uses for special keys (one per key).
     private static let keyNames: [String: String] = [
         "\u{F700}": "up", "\u{F701}": "down", "\u{F702}": "left", "\u{F703}": "right", "\t": "tab", "\r": "enter",
         "\u{1B}": "escape", "\u{8}": "delete", " ": "space",
-    ]
+    ].merging(functionKeys.map { ($1, $0.lowercased()) }) { $1 }
+    /// "F1" to "F20" and AppKit's characters for them (NSF1FunctionKey...).
+    static let functionKeys: [String: String] = Dictionary(uniqueKeysWithValues: (1...20).map {
+        ("F\($0)", String(UnicodeScalar(0xF703 + $0)!))
+    })
+
+    /// F1 to F20 type nothing, so they can be shortcuts on their own.
+    var isFunctionKey: Bool { Self.functionKeys.values.contains(key) }
 
     init(key: String, modifiers: Set<Modifier>) {
         self.key = key
@@ -43,7 +50,7 @@ struct Shortcut: Hashable, Sendable {
         let keySymbols: [String: String] = [
             "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "\t": "⇥", "\r": "↩",
             "\u{1B}": "⎋", "\u{8}": "⌫", " ": "Space",
-        ]
+        ].merging(Self.functionKeys.map { ($1, $0) }) { $1 }
         return order.filter { modifiers.contains($0.0) }.map(\.1).joined() + (keySymbols[key] ?? key.uppercased())
     }
 
@@ -70,6 +77,6 @@ struct Shortcut: Hashable, Sendable {
     }
 
     private static func invalid(_ text: String) -> ConfigError {
-        ConfigError(message: "\"\(text)\" isn't a shortcut. Write it like \"cmd+n\", \"alt+l\" or \"cmd+enter\".")
+        ConfigError(message: "\"\(text)\" isn't a shortcut. Write it like \"cmd+n\", \"alt+l\", \"cmd+enter\" or \"f3\".")
     }
 }

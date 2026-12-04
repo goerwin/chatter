@@ -27,12 +27,11 @@ struct ChatterApp: App {
     @StateObject private var updateChecker = UpdateChecker()
 
     init() {
-        _ = MenuShortcutPriority.install()
         _ = FocusCycle.installTabKeys()
         let lastUsed = LastUsed()
         let settings = SettingsStore()
         _settings = State(initialValue: settings)
-        _ = ExtraShortcuts.install { settings.config }
+        _ = CommandShortcuts.install { settings.config }
         let make = ModelRouter.providers(secrets: secrets, instructions: { settings.config.instructions })
         let chats = ChatsModel(storage: FileChatStorage.default, lastSelection: lastUsed.selection, openChatID: lastUsed.openChat,
             defaultSelection: { settings.config.defaultSelection(in: settings.models) }
