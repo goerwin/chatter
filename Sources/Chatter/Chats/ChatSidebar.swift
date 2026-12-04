@@ -28,10 +28,6 @@ struct ChatSidebar: View {
                     if hovering { hoveredID = chat.id } else if hoveredID == chat.id { hoveredID = nil }
                 }
                 .tag(chat.id)
-                // A click opens the chat ready to type; the keyboard keeps the focus in the list.
-                .simultaneousGesture(TapGesture().onEnded {
-                    DispatchQueue.main.async { ComposerInput.focus(in: NSApp.keyWindow) }
-                })
                 .contextMenu {
                     Button("Rename…", systemImage: "pencil") { renamingID = chat.id }
                     Divider()
@@ -48,6 +44,9 @@ struct ChatSidebar: View {
         }, onDelete: { window in
             if let chat = model.selectedChat { confirmDelete(chat, in: window) }
         }, onReturn: { window in
+            ComposerInput.focus(in: window)
+        }, onClick: { window in
+            // A click opens the chat ready to type; the keyboard keeps the focus in the list.
             ComposerInput.focus(in: window)
         })
         .overlay {
