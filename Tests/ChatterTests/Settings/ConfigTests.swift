@@ -7,8 +7,8 @@ final class ConfigTests: XCTestCase {
     func testAnEmptyFileKeepsTheDefaults() throws {
         let config = try Config.parse(Data("{\n}\n".utf8))
         XCTAssertEqual(config, Config())
-        XCTAssertEqual(config.shortcut(for: .nextChat)?.text, "alt+l")
-        XCTAssertEqual(config.shortcut(for: .sendNow)?.text, "cmd+enter")
+        XCTAssertEqual(config.shortcuts(for: .nextChat).first?.text, "alt+l")
+        XCTAssertEqual(config.shortcuts(for: .sendNow).first?.text, "cmd+enter")
     }
 
     func testReadsLayoutAccentAndShortcuts() throws {
@@ -21,15 +21,22 @@ final class ConfigTests: XCTestCase {
         """#.utf8))
         XCTAssertEqual(config.layout, .inset)
         XCTAssertEqual(config.accentColor?.dark, RGBColor(hex: "#7c83ff"))
-        XCTAssertEqual(config.shortcut(for: .nextChat)?.text, "cmd+shift+down")
-        XCTAssertNil(config.shortcut(for: .newChat))
-        XCTAssertEqual(config.shortcut(for: .previousChat)?.text, "alt+h")
+        XCTAssertEqual(config.shortcuts(for: .nextChat).first?.text, "cmd+shift+down")
+        XCTAssertEqual(config.shortcuts(for: .newChat), [])
+        XCTAssertEqual(config.shortcuts(for: .previousChat).first?.text, "alt+h")
     }
 
     func testAKeyTakenFromAnotherCommandLeavesItWithoutOne() throws {
         let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Next Chat": "alt+h" } }"#.utf8))
-        XCTAssertEqual(config.shortcut(for: .nextChat)?.text, "alt+h")
-        XCTAssertNil(config.shortcut(for: .previousChat))
+        XCTAssertEqual(config.shortcuts(for: .nextChat).first?.text, "alt+h")
+        XCTAssertEqual(config.shortcuts(for: .previousChat), [])
+    }
+
+    func testACommandCanHaveSeveralShortcuts() throws {
+        let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Next Chat": ["alt+l", "alt+down", "alt+l"] } }"#.utf8))
+        XCTAssertEqual(config.shortcuts(for: .nextChat).map(\.text), ["alt+l", "alt+down"])
+        let saved = try XCTUnwrap(Config.settings.first { $0.key == "shortcuts" }?.write(config) as? [String: [String]])
+        XCTAssertEqual(saved, ["Chat: Next Chat": ["alt+l", "alt+down"]])
     }
 
     func testDefaultModelAndEffortForChatsFromOtherApps() throws {
@@ -48,6 +55,9 @@ final class ConfigTests: XCTestCase {
             (#"{ "shortcuts": { "Chat: Jump": "alt+j" } }"#, #"There's no command named "Chat: Jump""#),
             (#"{ "shortcuts": { "Chat: Next Chat": "hyper+l" } }"#, #""hyper+l" isn't a shortcut"#),
             (#"{ "shortcuts": { "Chat: Next Chat": "alt+j", "Chat: Previous Chat": "alt+j" } }"#, #""alt+j" is set for both"#),
+            (#"{ "shortcuts": { "Chat: Next Chat": ["alt+j"], "Chat: Previous Chat": ["alt+k", "alt+j"] } }"#, #""alt+j" is set for both"#),
+            (#"{ "shortcuts": { "Chat: Next Chat": ["alt+j", ""] } }"#, #"can't list an empty shortcut"#),
+            (#"{ "shortcuts": { "Chat: Next Chat": 1 } }"#, #"or a list of them"#),
             (#"{ "defaultModel": "haiku" }"#, #""defaultModel" must be a source and a model ID, like "claudeCode:haiku"."#),
             (#"{ "defaultEffort": "huge" }"#, #""defaultEffort" must be one of "low""#),
             ("{ layout: }", "It isn't valid JSON"),

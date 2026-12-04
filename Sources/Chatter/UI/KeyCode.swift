@@ -11,6 +11,8 @@ enum KeyCode {
     static let forwardDelete = UInt16(kVK_ForwardDelete)
     static let upArrow = UInt16(kVK_UpArrow)
     static let downArrow = UInt16(kVK_DownArrow)
+    static let leftArrow = UInt16(kVK_LeftArrow)
+    static let rightArrow = UInt16(kVK_RightArrow)
     static let pageUp = UInt16(kVK_PageUp)
     static let pageDown = UInt16(kVK_PageDown)
     static let home = UInt16(kVK_Home)

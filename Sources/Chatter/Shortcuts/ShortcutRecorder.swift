@@ -5,17 +5,23 @@ import SwiftUI
 /// Escape cancels. While recording it gets keys before the menus, so ⌘N records ⌘N.
 struct ShortcutRecorder: NSViewRepresentable {
     let shortcut: Shortcut?
+    /// Records as soon as it's shown, for a new shortcut.
+    var startsRecording = false
+    /// Recording ended without new keys.
+    var onCancel: () -> Void = {}
     let onRecord: (Shortcut) -> Void
 
     func makeNSView(context: Context) -> RecorderView {
         let view = RecorderView()
         view.setAccessibilityRole(.button)
+        view.startsRecording = startsRecording
         return view
     }
 
     func updateNSView(_ view: RecorderView, context: Context) {
         view.shortcut = shortcut
         view.onRecord = onRecord
+        view.onCancel = onCancel
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: RecorderView, context: Context) -> CGSize? {
@@ -25,6 +31,8 @@ struct ShortcutRecorder: NSViewRepresentable {
     final class RecorderView: NSView {
         var shortcut: Shortcut? { didSet { refresh() } }
         var onRecord: (Shortcut) -> Void = { _ in }
+        var onCancel: () -> Void = {}
+        var startsRecording = false
         private let label = NSTextField(labelWithString: "")
         private var isRecording = false { didSet { refresh() } }
 
@@ -51,6 +59,13 @@ struct ShortcutRecorder: NSViewRepresentable {
         override var acceptsFirstResponder: Bool { true }
         override var canBecomeKeyView: Bool { true }
 
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard startsRecording, window != nil else { return }
+            startsRecording = false
+            DispatchQueue.main.async { [weak self] in self?.window?.makeFirstResponder(self) }
+        }
+
         override func mouseDown(with event: NSEvent) {
             window?.makeFirstResponder(self)
         }
@@ -61,7 +76,10 @@ struct ShortcutRecorder: NSViewRepresentable {
         }
 
         override func resignFirstResponder() -> Bool {
-            isRecording = false
+            if isRecording {
+                isRecording = false
+                onCancel()
+            }
             return true
         }
 
@@ -81,6 +99,7 @@ struct ShortcutRecorder: NSViewRepresentable {
                 NSSound.beep()
                 return
             }
+            isRecording = false
             window?.makeFirstResponder(nil)
             onRecord(recorded)
         }

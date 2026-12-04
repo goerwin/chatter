@@ -327,8 +327,8 @@ final class OpenChatByPlaceTests: XCTestCase {
         model.openChat(at: 9)
         XCTAssertEqual(model.selectedChat?.title, "Chat 1", "No ninth chat: nothing changes")
 
-        XCTAssertEqual(Config().shortcut(for: .openChat(2))?.text, "cmd+2")
+        XCTAssertEqual(Config().shortcuts(for: .openChat(2)).first?.text, "cmd+2")
         let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Chat 2": "alt+2" } }"#.utf8))
-        XCTAssertEqual(config.shortcut(for: .openChat(2))?.text, "alt+2")
+        XCTAssertEqual(config.shortcuts(for: .openChat(2)).first?.text, "alt+2")
     }
 }

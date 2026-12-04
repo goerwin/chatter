@@ -136,8 +136,8 @@ extension Config {
             config.defaultEffort?.rawValue
         },
         Setting(
-            key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }`"#,
-            summary: #"Changes a command's shortcut, and `""` removes it. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts)."#
+            key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }` or `{ "Command": ["keys", "more keys"] }`"#,
+            summary: #"Changes a command's shortcut, and `""` removes it. A list gives it several; the menu shows the first. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts)."#
         ) { value, config throws(ConfigError) in
             guard let shortcuts = value as? [String: Any] else {
                 throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Chat: Next Chat\": \"alt+l\" }.")
@@ -147,18 +147,33 @@ extension Config {
                 guard Command.allCases.contains(where: { $0.title == command }) else {
                     throw ConfigError(message: "There's no command named \"\(command)\". Use a name from the README, like \"Chat: Next Chat\".")
                 }
-                let text = try string(shortcuts[command]!, "shortcuts.\(command)")
-                let shortcut = text.isEmpty ? nil : try Shortcut(text)
-                if let shortcut {
-                    if let other = owners[shortcut] {
+                let key = "shortcuts.\(command)"
+                let texts: [String]
+                switch shortcuts[command]! {
+                case let text as String: texts = text.isEmpty ? [] : [text]
+                case let list as [Any]:
+                    texts = try list.map { item throws(ConfigError) in
+                        let text = try string(item, key)
+                        guard !text.isEmpty else { throw ConfigError(message: "\"\(key)\" can't list an empty shortcut.") }
+                        return text
+                    }
+                default: throw ConfigError(message: "\"\(key)\" must be keys in quotes, like \"alt+l\", or a list of them.")
+                }
+                var list: [Shortcut] = []
+                for text in texts {
+                    let shortcut = try Shortcut(text)
+                    if let other = owners[shortcut], other != command {
                         throw ConfigError(message: "\"\(shortcut.text)\" is set for both \"\(other)\" and \"\(command)\". Give each command its own keys.")
                     }
                     owners[shortcut] = command
+                    if !list.contains(shortcut) { list.append(shortcut) }
                 }
-                config.shortcuts[command] = .some(shortcut)
+                config.shortcuts[command] = list
             }
         } write: { config in
-            config.shortcuts.isEmpty ? nil : config.shortcuts.mapValues { $0?.text ?? "" }
+            config.shortcuts.isEmpty ? nil : config.shortcuts.mapValues { list -> Any in
+                list.count == 1 ? list[0].text : list.isEmpty ? "" : list.map(\.text)
+            }
         }
     ]
 

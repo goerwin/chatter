@@ -65,7 +65,7 @@ final class SettingsWindowTests: XCTestCase {
             XCTAssertTrue((error as? ConfigError)?.message.contains("set for both") == true)
         }
         XCTAssertEqual(try Data(contentsOf: file), before)
-        XCTAssertEqual(store.config.shortcut(for: .nextChat)?.text, "alt+j")
+        XCTAssertEqual(store.config.shortcuts(for: .nextChat).first?.text, "alt+j")
     }
 
     func testKeyPressesBecomeShortcuts() {
@@ -75,6 +75,7 @@ final class SettingsWindowTests: XCTestCase {
         }
         XCTAssertEqual(Shortcut(event: event("\r", code: 36, .command))?.text, "cmd+enter")
         XCTAssertEqual(Shortcut(event: event("\t", code: 48, .option))?.text, "alt+tab")
+        XCTAssertEqual(Shortcut(event: event("\u{F701}", code: 125, .option))?.text, "alt+down")
         XCTAssertNil(Shortcut(event: event("l", code: 37, [])), "Plain typing can't be a shortcut")
         XCTAssertNil(Shortcut(event: event("L", code: 37, .shift)))
         XCTAssertEqual(Shortcut(key: "\u{F701}", modifiers: [.command, .shift]).symbols, "⇧⌘↓")
@@ -97,6 +98,41 @@ final class SettingsWindowTests: XCTestCase {
 
         XCTAssertEqual(try fileJSON()["shortcuts"] as? [String: String], ["Chat: Next Chat": "alt+j"])
         XCTAssertEqual(nextChat.accessibilityLabel(), "Shortcut ⌥J")
+    }
+
+    func testChangingACommandsSecondShortcutKeepsTheFirst() async throws {
+        let store = SettingsStore(fileURL: file)
+        try store.change { $0["shortcuts"] = ["Chat: Next Chat": ["alt+l", "alt+down"]] }
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 600, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ShortcutsSettingsView(settings: store))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        await settle(window)
+        XCTAssertNotNil(window.contentView?.firstDescendant { $0.accessibilityLabel() == "Shortcut ⌥L" })
+        let second = try XCTUnwrap(window.contentView?.firstDescendant { $0.accessibilityLabel() == "Shortcut ⌥↓" })
+
+        second.mouseDown(with: NSEvent())
+        await pressKey("j", code: 38, modifiers: .option, in: window)
+        await settle(window)
+
+        XCTAssertEqual(try fileJSON()["shortcuts"] as? [String: [String]], ["Chat: Next Chat": ["alt+l", "alt+j"]])
+    }
+
+    func testANewShortcutsRecorderRecordsRightAwayAndEscapeCancelsIt() async throws {
+        var cancelled = false
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 200, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ShortcutRecorder(shortcut: nil, startsRecording: true) { cancelled = true } onRecord: { _ in })
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        await settle(window)
+        let recorder = try XCTUnwrap(window.contentView?.firstDescendant { $0 is ShortcutRecorder.RecorderView })
+        XCTAssertEqual(recorder.accessibilityLabel(), "Recording shortcut")
+
+        await pressKey("\u{1B}", code: 53, in: window)
+        XCTAssertTrue(cancelled)
     }
 
     func testTheRecorderGetsCommandShortcutsBeforeTheMenus() async throws {

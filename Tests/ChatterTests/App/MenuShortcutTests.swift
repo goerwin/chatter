@@ -42,6 +42,39 @@ final class MenuShortcutTests: XCTestCase {
         XCTAssertEqual(input.string, "Hi")
     }
 
+    func testAnExtraShortcutPressesTheCommandsMenuItem() async throws {
+        _ = NSApplication.shared
+        let target = Target()
+        let menu = NSMenu()
+        let chat = NSMenuItem(title: "Chat", action: nil, keyEquivalent: "")
+        chat.submenu = NSMenu(title: "Chat")
+        let next = NSMenuItem(title: "Next Chat", action: #selector(Target.run(_:)), keyEquivalent: "l")
+        next.keyEquivalentModifierMask = .option
+        next.target = target
+        chat.submenu?.addItem(next)
+        // The first item is the app menu, as in the app.
+        menu.addItem(NSMenuItem(title: "Chatter", action: nil, keyEquivalent: ""))
+        menu.addItem(chat)
+        let previousMenu = NSApp.mainMenu
+        NSApp.mainMenu = menu
+        defer { NSApp.mainMenu = previousMenu }
+        let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Next Chat": ["alt+l", "cmd+shift+down"] } }"#.utf8))
+        let monitor = ExtraShortcuts.install { config }
+        defer { NSEvent.removeMonitor(monitor) }
+
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: ScriptedProvider())
+        let window = await makeWindow(model: model)
+        defer { window.close() }
+        let input = try composer(in: window)
+        window.makeFirstResponder(input)
+        input.insertText("Hi", replacementRange: input.selectedRange())
+
+        await pressKey("\u{F701}", code: 125, modifiers: [.command, .shift], in: window)
+        XCTAssertEqual(target.count, 1)
+        await pressKey("\u{F700}", code: 126, modifiers: [.command, .shift], in: window)
+        XCTAssertEqual(target.count, 1, "Other keys go to the text as usual")
+    }
+
     func testTabAndShiftTabMoveBetweenAreasLikeANormalTextField() async throws {
         var chat = Chat()
         chat.messages = [ChatMessage(role: .user, content: "Hi")]

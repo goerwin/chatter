@@ -13,6 +13,8 @@ extension Shortcut {
         guard !modifiers.isDisjoint(with: [.command, .control, .option]) else { return nil }
         let special: [UInt16: String] = [
             KeyCode.return: "\r", KeyCode.enter: "\r", KeyCode.tab: "\t", KeyCode.delete: "\u{8}", KeyCode.escape: "\u{1B}", KeyCode.space: " ",
+            // Without modifiers, arrows read as control characters, not AppKit's arrow keys.
+            KeyCode.upArrow: "\u{F700}", KeyCode.downArrow: "\u{F701}", KeyCode.leftArrow: "\u{F702}", KeyCode.rightArrow: "\u{F703}",
         ]
         // The key without Shift or Option applied ("l", not "¬" or "L").
         guard let key = special[event.keyCode] ?? event.characters(byApplyingModifiers: [])?.lowercased(),

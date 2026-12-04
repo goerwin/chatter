@@ -13,8 +13,9 @@ struct Config: Equatable, Sendable {
     var layout = Layout.studio
     /// Nil: the system accent color.
     var accentColor: ThemeColor?
-    /// Command title ("Chat: Next Chat") to its shortcut; nil removes the shortcut.
-    var shortcuts: [String: Shortcut?] = [:]
+    /// Command title ("Chat: Next Chat") to its shortcuts, the first one shown in the menu;
+    /// an empty list removes them.
+    var shortcuts: [String: [Shortcut]] = [:]
     /// API accounts, like your company's gateway. Their keys are in the Keychain.
     var accounts: [Account] = []
     /// The models in the picker, in order. Empty until you add some in Settings.
@@ -34,12 +35,11 @@ struct Config: Equatable, Sendable {
         return model == nil && defaultEffort == nil ? nil : ModelSelection(key: model, effort: defaultEffort)
     }
 
-    /// The shortcut a command uses. A key the config gives to one command is taken from
-    /// any command that has it by default.
-    func shortcut(for command: Command) -> Shortcut? {
-        if let shortcut = shortcuts[command.title] { return shortcut }
-        let taken = Set(shortcuts.values.compactMap { $0 })
-        return taken.contains(command.defaultShortcut) ? nil : command.defaultShortcut
+    /// The shortcuts a command uses, the menu's first. A key the config gives to one command
+    /// is taken from any command that has it by default.
+    func shortcuts(for command: Command) -> [Shortcut] {
+        if let shortcuts = shortcuts[command.title] { return shortcuts }
+        return shortcuts.values.joined().contains(command.defaultShortcut) ? [] : [command.defaultShortcut]
     }
 }
 

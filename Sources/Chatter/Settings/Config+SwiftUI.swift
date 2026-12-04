@@ -23,8 +23,9 @@ extension RGBColor {
 }
 
 extension Config {
+    /// The menu's shortcut; `ExtraShortcuts` answers the others.
     func keyboardShortcut(for command: Command) -> KeyboardShortcut? {
-        shortcut(for: command)?.keyboardShortcut
+        shortcuts(for: command).first?.keyboardShortcut
     }
 }
 

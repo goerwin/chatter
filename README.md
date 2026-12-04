@@ -24,7 +24,7 @@ Requires macOS 26 or later. Apple Intelligence requires a supported Mac with App
 
 ## Settings
 
-Command+, opens Settings: **General** (layout, accent color, instructions, and the default model for `Chatter send`), **Models** (sources, API accounts, and the models in the picker) and **Shortcuts** (click a shortcut, then press the new keys). Everything except what's set per Mac (below) is saved in `~/.config/chatter/config.json`, which you can also edit with **Open Settings File**: add only what you want to change, and saving applies it.
+Command+, opens Settings: **General** (layout, accent color, instructions, and the default model for `Chatter send`), **Models** (sources, API accounts, and the models in the picker) and **Shortcuts** (click a shortcut, then press the new keys; + adds another). Everything except what's set per Mac (below) is saved in `~/.config/chatter/config.json`, which you can also edit with **Open Settings File**: add only what you want to change, and saving applies it.
 
 ```json
 {
@@ -44,7 +44,7 @@ Command+, opens Settings: **General** (layout, accent color, instructions, and t
 | `models` | none | `[{ "source": "claudeCode", "id": "opus", "name": "Opus", "effort": "high" }]` | The models in the picker, in order. Add them in Settings › Models. `source` is `claudeCode`, `codex`, `appleIntelligence` or an account's `id`; `name` and `effort` (`low` to `max`; Claude Code, Codex, Anthropic and OpenAI) are optional. |
 | `defaultModel` | the one you used last | a model from `models`, as `"source:id"`, like `"claudeCode:haiku"` | The model `Chatter send` uses without `--model`. Set it in Settings › General. |
 | `defaultEffort` | the model's own | `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | The effort `Chatter send` uses without `--effort`, for models that take one. Set it in Settings › General. |
-| `shortcuts` | none | `{ "Command": "keys" }` | Changes a command's shortcut, and `""` removes it. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts). |
+| `shortcuts` | none | `{ "Command": "keys" }` or `{ "Command": ["keys", "more keys"] }` | Changes a command's shortcut, and `""` removes it. A list gives it several; the menu shows the first. A key set here is taken from any command that has it by default; two commands set here can't share one. Commands and keys are listed under [Shortcuts](#shortcuts). |
 <!-- settings:end -->
 
 ## Shortcuts
