@@ -8,20 +8,12 @@ APP_BUNDLE := $(BUILD_DIR)/Chatter.app
 CODE_SIGNING_IDENTITY ?=
 DOTFILES_DIR ?= $(HOME)/Projects/dotfiles
 
-.PHONY: help test docs assets build dev-app install release release-patch release-minor release-major clean
+.PHONY: ci build test docs icons dev-app install release release-patch release-minor release-major clean
 
-help:
-	@printf '%s\n' \
-		'make test          Run the Swift test suite' \
-		'make docs          Write the README settings and shortcuts tables' \
-		'make dev-app       Quit, rebuild, and launch the local app without tests' \
-		'make assets        Regenerate app and README icons from the source SVG' \
-		'make build         Build Chatter.app' \
-		'make install       Install Chatter.app in /Applications' \
-		'make release       Build a versioned release DMG' \
-		'make release-patch Create and push the next patch release tag' \
-		'make release-minor Create and push the next minor release tag' \
-		'make release-major Create and push the next major release tag'
+build:
+	CHATTER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh "$(CONFIGURATION)"
+
+ci: test build
 
 test:
 	Scripts/swiftpm.sh test --scratch-path "$(CURDIR)/.build/SwiftPM"
@@ -30,11 +22,9 @@ docs:
 	Scripts/build-app.sh debug
 	Scripts/docs.sh
 
-assets:
-	python3 Scripts/generate-assets.py
-
-build:
-	CHATTER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh "$(CONFIGURATION)"
+icons:
+	swift "$(DOTFILES_DIR)/lib/make-icons.swift" Resources/ChatterIcon.svg \
+		--icns Resources/Generated/Chatter.icns --png 256:Resources/Generated/readme-icon.png
 
 dev-app:
 	bash Scripts/dev.sh

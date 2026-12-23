@@ -87,7 +87,12 @@ Chatter opens (or starts), shows that chat and sends the message. `--chat` reuse
 ## Build and run
 
 ```sh
-make dev-app
+make dev-app  # rebuild and launch
+make build    # build Chatter.app
+make test     # unit tests
+make ci       # tests and build, as CI does
+make docs     # regenerate the settings and shortcuts tables above
+make icons    # render the app icon from Resources/ChatterIcon.svg
 ```
 
 Builds sign in one of three ways:

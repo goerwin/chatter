@@ -8,19 +8,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test-and-build:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Test
-        run: make test
-
-      - name: Build app
-        run: make build
+  shared:
+    uses: goerwin/dotfiles/.github/workflows/shared-ci.yml@main
+    with:
+      runner: macos-latest
+      run: make ci
