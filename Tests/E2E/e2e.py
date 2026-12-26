@@ -54,7 +54,7 @@ SECOND = [("user", "Second question", "complete"), ("assistant", "Second answer"
 
 open_app()
 # Stops here otherwise: nothing may be sent to an app that has someone's real chats.
-if not check("the app opens and shows its window, with no chats", lambda: shows("Chatter", "No chats yet"), 60): sys.exit(1)
+if not check("the app opens and shows its window, with no chats", lambda: shows("No chats yet", "What can I help with?"), 60): sys.exit(1)
 
 running = app("pids")
 check("send works with the app open", lambda: send("While open", "First question"), 0)
