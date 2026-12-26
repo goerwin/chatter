@@ -1,0 +1,43 @@
+# The tests that open the real app (make e2e), started by hand. Releases need a passing run.
+name: UI tests
+# A run with a patch gets another name, so it doesn't count for a release.
+run-name: ${{ inputs.patch && 'UI tests (patched)' || 'UI tests' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: A git diff to apply first, like one that breaks the app to see the tests fail. Leave empty for a normal run.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ui-tests:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - if: inputs.patch
+        run: printf '%s\n' "$PATCH" | git apply -v
+        env:
+          PATCH: ${{ inputs.patch }}
+      # Its own time limit, below the job's: a stuck run still saves its logs.
+      - run: |
+          mkdir -p "$CHATTER_E2E_SCREENSHOTS"
+          make e2e 2>&1 | tee "$CHATTER_E2E_SCREENSHOTS/log.txt"
+        shell: bash
+        timeout-minutes: 15
+        env:
+          CHATTER_E2E_SCREENSHOTS: ${{ runner.temp }}/ui-tests
+      - if: failure()
+        run: |
+          screencapture -x "$RUNNER_TEMP/ui-tests/end.png" || true
+          cp ~/Library/Logs/DiagnosticReports/Chatter* "$RUNNER_TEMP/ui-tests/" 2>/dev/null || true
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-tests
+          path: ${{ runner.temp }}/ui-tests

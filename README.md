@@ -90,6 +90,7 @@ Chatter opens (or starts), shows that chat and sends the message. `--chat` reuse
 make dev-app  # rebuild and launch
 make build    # build Chatter.app
 make test     # unit tests
+make e2e      # tests on a separate copy of the real app, with a fake Claude; it takes over the screen
 make ci       # tests and build, as CI does
 make docs     # regenerate the settings and shortcuts tables above
 make icons    # render the app icon from Resources/ChatterIcon.svg
@@ -123,7 +124,7 @@ Install the app in `/Applications` with `make install`, which uses the shared in
 
 ## Releases
 
-From a clean `main` that's pushed, run `make release-patch`, `make release-minor` or `make release-major`. It previews the release notes and, after you confirm, pushes the version tag. GitHub Actions then publishes `Chatter-<version>.dmg`, its `SHA256SUMS` and the signed `appcast.xml` that Sparkle checks for updates.
+From a clean `main` that's pushed, start the [UI tests](.github/workflows/ui-tests.yml) (`gh workflow run ui-tests.yml`). Once they pass on that commit, run `make release-patch`, `make release-minor` or `make release-major`. It previews the release notes and, after you confirm, pushes the version tag. GitHub Actions then publishes `Chatter-<version>.dmg`, its `SHA256SUMS` and the signed `appcast.xml` that Sparkle checks for updates.
 
 The release runs the shared [Mac release workflow](https://github.com/goerwin/dotfiles#mac-releases), which lists the repository secrets it needs.
 
