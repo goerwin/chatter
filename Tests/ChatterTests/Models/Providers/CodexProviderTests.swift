@@ -16,8 +16,9 @@ final class CodexProviderTests: XCTestCase {
     }
 
     /// A stand-in for `codex app-server` that records what it gets and answers each request with
-    /// `respond`, a shell `case` on the line, where `$id` is the request's ID.
-    private func codex(account: String = #"{"type":"chatgpt"}"#, respond: String) throws -> URL {
+    /// `respond`, a shell `case` on the line, where `$id` is the request's ID. `afterThreadStart`
+    /// runs before it reads the message.
+    private func codex(account: String = #"{"type":"chatgpt"}"#, afterThreadStart: String = "", respond: String) throws -> URL {
         let executable = directory.appending(path: "codex")
         try """
         #!/bin/sh
@@ -31,7 +32,7 @@ final class CodexProviderTests: XCTestCase {
             *'"method":"initialize"'*) echo "{\\"id\\":$id,\\"result\\":{}}" ;;
             *'"method":"account/read"'*) echo "{\\"id\\":$id,\\"result\\":{\\"account\\":\(account.replacingOccurrences(of: "\"", with: "\\\""))}}" ;;
             *'"method":"config/read"'*) echo "{\\"id\\":$id,\\"result\\":{\\"config\\":{\\"mcp_servers\\":{\\"computer-use\\":{}}}}}" ;;
-            *'"method":"thread/start"'*) echo "{\\"id\\":$id,\\"result\\":{\\"thread\\":{\\"id\\":\\"t1\\"}}}" ;;
+            *'"method":"thread/start"'*) echo "{\\"id\\":$id,\\"result\\":{\\"thread\\":{\\"id\\":\\"t1\\"}}}"; \(afterThreadStart.isEmpty ? ":" : afterThreadStart) ;;
         \(respond)
           esac
         done
@@ -111,6 +112,30 @@ final class CodexProviderTests: XCTestCase {
         } catch {
             XCTAssertEqual(error.localizedDescription, "Codex couldn't answer: You have hit your usage limit.")
         }
+    }
+
+    func testQuittingBeforeReadingALongMessageShowsItsError() async throws {
+        let executable = try codex(afterThreadStart: "echo nope >&2; exit 1", respond: "")
+        do {
+            _ = try await reply(CodexProvider(model: "gpt-5.6-luna", executableURL: executable), to: [longMessage])
+            XCTFail("Expected an error")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Codex stopped: nope")
+        }
+    }
+
+    func testASlowCodexDoesNotFreezeTheApp() async throws {
+        let executable = try codex(afterThreadStart: "sleep 1", respond: #"""
+            *'"method":"turn/start"'*)
+              echo "{\"id\":$id,\"result\":{}}"
+              echo '{"method":"item/agentMessage/delta","params":{"itemId":"m1","delta":"Hi"}}'
+              echo '{"method":"turn/completed","params":{"turn":{"status":"completed"}}}' ;;
+        """#)
+        let provider = CodexProvider(model: "gpt-5.6-luna", executableURL: executable)
+        var updates: [String] = []
+        let freeze = try await longestFreeze { updates = try await reply(provider, to: [longMessage]) }
+        XCTAssertLessThan(freeze, .milliseconds(500))
+        XCTAssertEqual(updates, ["Hi"])
     }
 
     func testStoppingEndsCodex() async throws {

@@ -80,6 +80,26 @@ func waitUntil(timeout: TimeInterval = 2, until condition: () -> Bool) async {
     XCTAssertTrue(condition(), "Timed out waiting for condition")
 }
 
+/// More than a pipe holds, like a chat with a big attachment.
+let longMessage = ChatMessage(role: .user, content: String(repeating: "a", count: 1_000_000))
+
+/// The longest time the main thread was stuck while `work` ran.
+@MainActor
+func longestFreeze(during work: () async throws -> Void) async throws -> Duration {
+    let clock = ContinuousClock()
+    var last = clock.now, longest = Duration.zero
+    let ticks = Task {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(10))
+            longest = max(longest, clock.now - last)
+            last = clock.now
+        }
+    }
+    defer { ticks.cancel() }
+    try await work()
+    return max(longest, clock.now - last)
+}
+
 /// Shows the app's main view in an off-screen window.
 @MainActor
 func makeWindow(

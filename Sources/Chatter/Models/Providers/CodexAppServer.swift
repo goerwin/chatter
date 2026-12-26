@@ -6,35 +6,19 @@ import Foundation
 final class CodexAppServer {
     typealias Notification = (method: String, params: [String: Any])
 
-    private nonisolated let process = Process()
-    private let input = Pipe()
-    private let errorLog: URL
-    private var lines: AsyncLineSequence<FileHandle.AsyncBytes>.AsyncIterator
+    private let tool: RunningTool
     private var notifications: [Notification] = []
     private var nextID = 1
 
     init(executableURL: URL) throws {
-        errorLog = FileManager.default.temporaryDirectory.appending(path: "chatter-codex-\(UUID().uuidString).log")
-        FileManager.default.createFile(atPath: errorLog.path, contents: nil)
-        let output = Pipe()
-        process.executableURL = executableURL
-        process.currentDirectoryURL = FileManager.default.temporaryDirectory
         // Unknown names in `-c` only warn, so these keep working as Codex adds and removes features.
-        process.arguments = ["app-server"] + ["plugins", "apps", "browser_use", "computer_use", "image_generation"]
-            .flatMap { ["-c", "features.\($0)=false"] }
-        process.environment = CommandLineTool.environment
-        process.standardInput = input
-        process.standardOutput = output
-        // A file, not a pipe: a full pipe would stall Codex while nothing reads it.
-        process.standardError = try FileHandle(forWritingTo: errorLog)
-        lines = output.fileHandleForReading.bytes.lines.makeAsyncIterator()
-        try process.run()
+        tool = try RunningTool(executableURL, arguments: ["app-server"] + ["plugins", "apps", "browser_use", "computer_use", "image_generation"]
+            .flatMap { ["-c", "features.\($0)=false"] })
     }
 
     /// Ends Codex and removes its log.
     func close() {
-        terminate()
-        try? FileManager.default.removeItem(at: errorLog)
+        tool.close()
     }
 
     /// Introduces Chatter, as Codex expects before anything else.
@@ -74,28 +58,25 @@ final class CodexAppServer {
 
     /// Why Codex quit early, with the last line it logged.
     func stopped() -> ChatGenerationError {
-        let log = (try? String(contentsOf: errorLog, encoding: .utf8)) ?? ""
-        let last = log.split(whereSeparator: \.isNewline).last { !$0.contains("ignoring") && !$0.contains("is ignored") }
+        let last = tool.errorOutput.split(whereSeparator: \.isNewline).last { !$0.contains("ignoring") && !$0.contains("is ignored") }
         return .failed(last.map { "Codex stopped: \($0)" } ?? "Codex stopped before it answered. Retry.")
     }
 
     nonisolated func terminate() {
-        if process.isRunning { process.terminate() }
+        tool.terminate()
     }
 
     private func send(_ message: [String: Any]) throws {
         var data = try JSONSerialization.data(withJSONObject: message, options: .withoutEscapingSlashes)
         data.append(0x0A)
-        try input.fileHandleForWriting.write(contentsOf: data)
+        tool.write(data)
     }
 
     /// The next message from Codex. Its own requests get an error, since a plain chat has
     /// nothing to approve or answer.
     private func nextMessage() async throws -> [String: Any]? {
-        var lines = self.lines
-        defer { self.lines = lines }
-        while let line = try await lines.next() {
-            guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+        while let line = try await tool.nextLine() {
+            guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
             if let id = message["id"], message["method"] != nil {
                 try send(["id": id, "error": ["code": -32601, "message": "Chatter doesn't support this request."]])
                 continue

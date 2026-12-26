@@ -26,32 +26,25 @@ final class ClaudeCodeProvider: AIProvider {
         guard let executable = executableURL ?? Self.installedExecutable else {
             throw ChatGenerationError.failed("Install Claude Code and sign in to it to use your Claude login (claude.com/claude-code).")
         }
-        let process = Process()
-        process.executableURL = executable
-        process.currentDirectoryURL = FileManager.default.temporaryDirectory
-        process.arguments = [
+        let tool = try RunningTool(executable, arguments: [
             "-p", "--model", model,
             "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
             "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
             "--no-session-persistence", "--system-prompt", TranscriptPrompt.system(with: instructions),
             "--output-format", "stream-json", "--include-partial-messages", "--verbose",
-        ] + (effort.map { ["--effort", $0.rawValue] } ?? [])
-        process.environment = CommandLineTool.environment
-        let input = Pipe(), output = Pipe(), errors = Pipe()
-        process.standardInput = input
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
+        ] + (effort.map { ["--effort", $0.rawValue] } ?? []))
+        defer { tool.close() }
         // The prompt goes through standard input, so long chats aren't limited by argument size.
-        try input.fileHandleForWriting.write(contentsOf: Data(TranscriptPrompt.text(for: messages).utf8))
-        try input.fileHandleForWriting.close()
+        tool.write(Data(TranscriptPrompt.text(for: messages).utf8))
+        tool.closeInput()
 
         var reader = AnthropicStreamReader()
         var failure: String?
+        var status: Int32?
         do {
             try await withTaskCancellationHandler {
-                for try await line in output.fileHandleForReading.bytes.lines {
-                    guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+                while let line = try await tool.nextLine() {
+                    guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
                     switch object["type"] as? String {
                     case "stream_event":
                         if let event = object["event"] as? [String: Any], try reader.read(event) { onUpdate(reader.text) }
@@ -61,22 +54,19 @@ final class ClaudeCodeProvider: AIProvider {
                         break
                     }
                 }
+                status = try await tool.exitStatus()
             } onCancel: {
-                process.terminate()
+                tool.terminate()
             }
         } catch ChatGenerationError.refused {
-            process.terminate()
             onUpdate("")
             throw ChatGenerationError.refused
         }
-        process.waitUntilExit()
-        try Task.checkCancellation()
         if let failure {
             throw ChatGenerationError.failed(Self.message(forFailure: failure))
         }
-        guard process.terminationStatus == 0 else {
-            let detail = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            throw ChatGenerationError.failed(Self.message(forFailure: detail))
+        guard status == 0 else {
+            throw ChatGenerationError.failed(Self.message(forFailure: tool.errorOutput))
         }
     }
 
