@@ -87,7 +87,7 @@ Chatter opens (or starts), shows that chat and sends the message. `--chat` reuse
 ## Build and run
 
 ```sh
-make dev-app  # rebuild and launch
+make dev-app  # rebuild and launch, with its own chats
 make build    # build Chatter.app
 make test     # unit tests
 make e2e      # tests on a separate copy of the real app, with a fake Claude; it takes over the screen
