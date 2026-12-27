@@ -78,7 +78,6 @@ utils/        # small generic helpers (date, format...)
 
 ## Development
 
-- Work in the `main` branch unless told otherwise
-- When you need to test the app, close the current app if its running and replace it with the new one to test
+- When you need to test the app, run your own build with `CHATTER_CHATS_PATH` in its own folder, and close only the app you started: the user or another agent may be using theirs
 - Avoid duplicating logic, component structure, or styles. Extract shared code when duplication is intentional and likely to be maintained together, but do not introduce unnecessary abstractions for one-off cases.
 - Keep changes focused. Avoid unrelated refactors or drive-by improvements unless they are necessary to implement the requested change.
