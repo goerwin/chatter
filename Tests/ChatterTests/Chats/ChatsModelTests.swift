@@ -93,7 +93,7 @@ final class ChatsModelTests: XCTestCase {
         let provider = ScriptedProvider()
         let storage = InMemoryChatStorage()
         let model = ChatsModel(storage: storage, provider: provider)
-        for (index, end) in [{ model.stop() }, { provider.finish("Once upon a time") }].enumerated() {
+        for (index, stops) in [true, false].enumerated() {
             model.newChat()
             model.draft = "Tell me a story"
             model.send()
@@ -103,7 +103,7 @@ final class ChatsModelTests: XCTestCase {
             provider.update("Once upon a time")
             // Long enough to arrive, too soon to show.
             try? await Task.sleep(for: .milliseconds(5))
-            end()
+            if stops { model.stop() } else { provider.finish("Once upon a time") }
             await waitUntil { !model.isGenerating }
             XCTAssertEqual(model.selectedChat?.messages.last?.content, "Once upon a time")
             XCTAssertEqual(storage.chats.first?.messages.last?.content, "Once upon a time")
