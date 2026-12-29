@@ -187,6 +187,33 @@ final class ModelSetupTests: XCTestCase {
         XCTAssertEqual(picker.menu?.items.first?.title, "Apple Intelligence", "Not named twice")
     }
 
+    func testTheEffortMenuIsRebuiltOnlyWhenTheEffortChanges() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID())/config.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{ "models": [{ "source": "claudeCode", "id": "opus", "name": "Opus" }] }"#.utf8).write(to: file)
+        let settings = SettingsStore(fileURL: file, machine: MachineSettings(defaults: UserDefaults(suiteName: "chatter-tests-\(UUID())")!))
+        let provider = ScriptedProvider()
+        let chats = ChatsModel(storage: InMemoryChatStorage(), lastSelection: ModelSelection(key: "claudeCode:opus")) { _, _ in provider }
+        let window = await makeWindow(model: chats, settings: settings)
+        defer { window.close() }
+        chats.draft = "Hi"
+        chats.send()
+        await waitUntil { provider.requests.count == 1 }
+        await settle(window)
+        let picker = try XCTUnwrap(window.contentView?.firstDescendant { $0.identifier == EffortPicker.identifier } as? NSPopUpButton)
+        let item = try XCTUnwrap(picker.menu?.items.last)
+
+        provider.update("Hello")
+        await settle(window)
+        XCTAssertTrue(picker.menu?.items.last === item, "A reply's text doesn't touch the menu")
+
+        chats.selection.effort = .low
+        await settle(window)
+        XCTAssertEqual(picker.menu?.items.first?.title, Effort.low.title)
+        XCTAssertEqual(picker.menu?.items.filter { $0.state == .on }.map(\.title), [Effort.low.title])
+    }
+
     func testEveryModelGetsChattersInstructionsThenYours() async throws {
         let instructions = ChatInstructions.compose(custom: "  Keep answers short.  ")
         XCTAssertTrue(instructions.hasPrefix(ChatInstructions.builtIn))

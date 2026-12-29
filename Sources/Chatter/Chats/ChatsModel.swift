@@ -47,6 +47,8 @@ final class ChatsModel {
     @ObservationIgnored var onSelectionChange: (ModelSelection) -> Void = { _ in }
     @ObservationIgnored private var generation: Task<Void, Never>?
     @ObservationIgnored private var generatingReplyID: ChatMessage.ID?
+    /// The reply's newest text, while it waits to be shown (see `stream`).
+    @ObservationIgnored private var unshownText: String?
     /// Queued message IDs, oldest first, so chats are answered in the order they asked.
     @ObservationIgnored private var queueOrder: [ChatMessage.ID] = []
     /// Avoids overwriting chats that exist on disk but couldn't be read.
@@ -347,6 +349,7 @@ final class ChatsModel {
     private func stopGeneration() {
         generation?.cancel()
         generation = nil
+        showUnshownText()
         if let id = generatingChatID, let replyID = generatingReplyID {
             updateReply(replyID, in: id) { $0.status = .stopped }
         }
@@ -390,7 +393,7 @@ final class ChatsModel {
             do {
                 try await provider.generate(messages: context) { text in
                     guard self?.generatingReplyID == reply.id else { return }
-                    self?.updateReply(reply.id, in: id) { $0.content = text }
+                    self?.stream(text)
                 }
                 try Task.checkCancellation()
                 self?.finishReply(reply.id, in: id) { message in
@@ -413,8 +416,28 @@ final class ChatsModel {
         }
     }
 
+    /// Shows the reply's text as it grows, at most 20 times a second: each time redraws the
+    /// whole reply, and fast models send text far more often. The wait starts when text
+    /// arrives, not when the last one was shown, so slow redraws of long replies don't use it up.
+    private func stream(_ text: String) {
+        let isWaiting = unshownText != nil
+        unshownText = text
+        guard !isWaiting else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            showUnshownText()
+        }
+    }
+
+    private func showUnshownText() {
+        guard let text = unshownText, let id = generatingChatID, let replyID = generatingReplyID else { return }
+        unshownText = nil
+        updateReply(replyID, in: id) { $0.content = text }
+    }
+
     private func finishReply(_ messageID: ChatMessage.ID, in id: Chat.ID, _ change: (inout ChatMessage) -> Void) {
         guard generatingReplyID == messageID else { return }
+        showUnshownText()
         updateReply(messageID, in: id, change)
         generatingChatID = nil
         generatingReplyID = nil

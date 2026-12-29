@@ -75,6 +75,41 @@ final class ChatsModelTests: XCTestCase {
         XCTAssertFalse(model.canRetry)
     }
 
+    func testAFastReplyRedrawsAFewTimesAndStillShowsItsLastText() async {
+        let provider = ScriptedProvider()
+        let model = ChatsModel(storage: InMemoryChatStorage(), provider: provider)
+        model.draft = "Tell me a story"
+        model.send()
+        await waitUntil { provider.requests.count == 1 }
+
+        let redraws = RedrawCounter(model)
+        for length in 1...100 { provider.update(String(repeating: "a", count: length)) }
+        // The model pauses here, so nothing else arrives to push the last text out.
+        await waitUntil { model.selectedChat?.messages.last?.content.count == 100 }
+        XCTAssertLessThan(redraws.count, 20)
+    }
+
+    func testStoppingOrFinishingKeepsTextThatWasntShownYet() async {
+        let provider = ScriptedProvider()
+        let storage = InMemoryChatStorage()
+        let model = ChatsModel(storage: storage, provider: provider)
+        for (index, end) in [{ model.stop() }, { provider.finish("Once upon a time") }].enumerated() {
+            model.newChat()
+            model.draft = "Tell me a story"
+            model.send()
+            await waitUntil { provider.requests.count == index + 1 }
+            provider.update("Once")
+            await waitUntil { model.selectedChat?.messages.last?.content == "Once" }
+            provider.update("Once upon a time")
+            // Long enough to arrive, too soon to show.
+            try? await Task.sleep(for: .milliseconds(5))
+            end()
+            await waitUntil { !model.isGenerating }
+            XCTAssertEqual(model.selectedChat?.messages.last?.content, "Once upon a time")
+            XCTAssertEqual(storage.chats.first?.messages.last?.content, "Once upon a time")
+        }
+    }
+
     func testFailedReplyShowsTheErrorAndCanBeRetried() async {
         let provider = ScriptedProvider()
         provider.failure = ChatGenerationError.failed("The model couldn't answer.")
@@ -330,5 +365,26 @@ final class OpenChatByPlaceTests: XCTestCase {
         XCTAssertEqual(Config().shortcuts(for: .openChat(2)).first?.text, "cmd+2")
         let config = try Config.parse(Data(#"{ "shortcuts": { "Chat: Chat 2": "alt+2" } }"#.utf8))
         XCTAssertEqual(config.shortcuts(for: .openChat(2)).first?.text, "alt+2")
+    }
+}
+
+/// Counts how often the chats change, since each change redraws the window.
+@MainActor
+private final class RedrawCounter {
+    private(set) var count = 0
+    private let model: ChatsModel
+
+    init(_ model: ChatsModel) {
+        self.model = model
+        watch()
+    }
+
+    private func watch() {
+        withObservationTracking { _ = model.chats } onChange: { [weak self] in
+            MainActor.assumeIsolated {
+                self?.count += 1
+                self?.watch()
+            }
+        }
     }
 }

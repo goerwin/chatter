@@ -78,7 +78,7 @@ enum ResponseMarkdown {
             if let previous {
                 let sameContainer = previous.components.last?.identity == components.last?.identity
                 let separator = sameContainer ? "\n" : "\n\n"
-                let trailing = result.string.reversed().prefix { $0 == "\n" }.count
+                let trailing = trailingNewlines(in: result)
                 if trailing < separator.count {
                     result.append(NSAttributedString(string: String(separator.dropFirst(trailing)), attributes: base))
                 }
@@ -138,11 +138,19 @@ enum ResponseMarkdown {
         linkBareAddresses(in: result)
         // Keep plain-text replies' final line breaks when Markdown consumes them.
         let trailing = source.reversed().prefix { $0 == "\n" }.count
-        let renderedTrailing = result.string.reversed().prefix { $0 == "\n" }.count
+        let renderedTrailing = trailingNewlines(in: result)
         if trailing > renderedTrailing {
             result.append(NSAttributedString(string: String(repeating: "\n", count: trailing - renderedTrailing), attributes: base))
         }
         return result
+    }
+
+    /// Reads `mutableString`, since `string` copies the whole text each time.
+    private static func trailingNewlines(in text: NSMutableAttributedString) -> Int {
+        let string = text.mutableString
+        var start = string.length
+        while start > 0, string.character(at: start - 1) == 0x0A { start -= 1 }
+        return string.length - start
     }
 
     /// Space above a code block's first line and below its last, inside its box.

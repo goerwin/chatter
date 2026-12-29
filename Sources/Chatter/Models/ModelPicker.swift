@@ -94,6 +94,9 @@ struct EffortPicker: NSViewRepresentable {
         coordinator.select = { effort in selection.effort = effort }
         let current = selection.effort(for: entry)
         let override = selection.effort
+        let state = [current, override, entry.effort]
+        guard coordinator.builtFor != state else { return }
+        coordinator.builtFor = state
         let menu = button.menu!
         menu.removeAllItems()
         let title = NSMenuItem(title: current?.title ?? "Default", action: nil, keyEquivalent: "")
@@ -121,6 +124,7 @@ struct EffortPicker: NSViewRepresentable {
 
     final class Coordinator: NSObject {
         var select: (Effort?) -> Void = { _ in }
+        var builtFor: [Effort?] = []
 
         @MainActor @objc func choose(_ item: NSMenuItem) {
             select((item.representedObject as? String).flatMap(Effort.init(rawValue:)))
