@@ -12,7 +12,13 @@ Requires macOS 26 or later. Apple Intelligence requires a supported Mac with App
 
 ## Install
 
-Download `Chatter-<version>.dmg` from the [latest release](https://github.com/goerwin/chatter/releases/latest), open it, and drag `Chatter.app` to `/Applications`.
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask goerwin/tap/chatter
+```
+
+Or download `Chatter-<version>.dmg` from the [latest release](https://github.com/goerwin/chatter/releases/latest), open it, and drag `Chatter.app` to `/Applications`.
 
 Releases are signed with an Apple Development certificate but are not notarized. If macOS blocks the first launch, choose **Open Anyway** in **System Settings > Privacy & Security**.
 
