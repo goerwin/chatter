@@ -10,6 +10,12 @@ Website: https://goerwin.github.io/chatter/
 
 Requires macOS 26 or later. Apple Intelligence requires a supported Mac with Apple Intelligence enabled and ready.
 
+## Install
+
+Download `Chatter-<version>.dmg` from the [latest release](https://github.com/goerwin/chatter/releases/latest), open it, and drag `Chatter.app` to `/Applications`.
+
+Releases are signed with an Apple Development certificate but are not notarized. If macOS blocks the first launch, choose **Open Anyway** in **System Settings > Privacy & Security**.
+
 ## Features
 
 - **One window:** your chats on the left and the conversation in the middle, with a dock icon like any other app.
@@ -89,6 +95,7 @@ Chatter opens (or starts), shows that chat and sends the message. `--chat` reuse
 ```sh
 make dev-app  # rebuild and launch, with its own chats
 make build    # build Chatter.app
+make install  # build and install in /Applications
 make test     # unit tests
 make e2e      # tests on a separate copy of the real app, with a fake Claude; it takes over the screen
 make ci       # tests and build, as CI does
@@ -117,10 +124,6 @@ Chatter starts with no models. Open Settings › Models (or choose **Add a Model
 Some settings belong to each Mac, so the settings file can be the same on all of them (for example, installed from your dotfiles): API keys (Keychain), account base URLs, and each source's on/off switch in the Models sidebar. A source that's off keeps its settings, but its models leave the picker and `Chatter send` on that Mac. `Chatter send --model` with a model that isn't available falls back to the default model, with a warning.
 
 Claude Code, Codex, Anthropic and OpenAI models have an **effort** level: how hard the model thinks before answering, from Low to Max (OpenAI's highest is Extra High). Set a default per model in Settings, or change it for the selected model with the control next to the picker.
-
-## Install
-
-Install the app in `/Applications` with `make install`, which uses the shared installer from [dotfiles](https://github.com/goerwin/dotfiles).
 
 ## Releases
 
